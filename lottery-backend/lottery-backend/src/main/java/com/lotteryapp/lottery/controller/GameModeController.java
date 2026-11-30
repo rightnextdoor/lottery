@@ -30,6 +30,18 @@ public class GameModeController {
         return gameModeService.listByState(request);
     }
 
+    @PostMapping("/refresh-catalog")
+    public ApiResponse<List<GameModeResponse>> refreshCatalog(
+            @Valid @RequestBody ListGameModesByStateRequest request) {
+        return gameModeService.refreshCatalog(request);
+    }
+
+    @PostMapping("/refresh-schedule")
+    public ApiResponse<GameModeResponse> refreshSchedule(
+            @Valid @RequestBody GetGameModeDetailRequest request) {
+        return gameModeService.refreshSchedule(request);
+    }
+
     @PostMapping("/detail")
     public ApiResponse<GameModeResponse> detail(@Valid @RequestBody GetGameModeDetailRequest request) {
         return gameModeService.detail(request);

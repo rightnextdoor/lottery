@@ -1,5 +1,10 @@
 package com.lotteryapp.lottery.ingestion.model;
 
+import com.lotteryapp.lottery.domain.gamemode.PlayType;
+import java.util.Set;
+import com.lotteryapp.lottery.domain.gamemode.WinningCondition;
+import java.util.List;
+
 import lombok.*;
 
 import java.time.Instant;
@@ -33,4 +38,8 @@ public class IngestedRules {
     private Integer redMax;
     private Boolean redOrdered;
     private Boolean redAllowRepeats;
+    private Set<PlayType> supportedPlayTypes;
+    private List<WinningCondition> winningConditions;
+
+    private Boolean confirmedFormatChange;
 }

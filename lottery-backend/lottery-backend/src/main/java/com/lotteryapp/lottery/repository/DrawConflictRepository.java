@@ -9,6 +9,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 public interface DrawConflictRepository extends JpaRepository<DrawConflict, Long> {
+    java.util.List<DrawConflict> findAllByGameModeId(Long gameModeId);
 
     Optional<DrawConflict> findByDrawResultId(Long drawResultId);
 

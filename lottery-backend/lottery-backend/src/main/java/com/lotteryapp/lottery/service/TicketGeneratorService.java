@@ -31,11 +31,12 @@ public class TicketGeneratorService {
 
     private final GameModeRepository gameModeRepository;
     private final TicketGroupRepository ticketGroupRepository;
+    private final RuleChangeService ruleChangeService;
     private final NumberBallRepository numberBallRepository;
 
     private final TicketGeneratorEngine engine = new TicketGeneratorEngine();
 
-    @Transactional(readOnly = true)
+    @Transactional
     public GeneratedBatchResponse generate(GenerateBatchRequest request) {
         if (request == null) throw new BadRequestException("Request is required.");
 
@@ -45,8 +46,7 @@ public class TicketGeneratorService {
             throw new BadRequestException("ticketSpecs must contain at least one spec.");
         }
 
-        GameMode gameMode = gameModeRepository.findById(gameModeId)
-                .orElseThrow(() -> new NotFoundException("GameMode not found: " + gameModeId));
+        GameMode gameMode = ruleChangeService.activateDueForGame(gameModeId);
 
         Rules rules = gameMode.getRules();
         if (rules == null) {

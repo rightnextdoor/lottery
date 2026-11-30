@@ -31,6 +31,7 @@ public class BatchCheckerService {
     private final TicketRepository ticketRepository;
     private final BatchCheckRecordRepository recordRepository;
     private final DrawService drawService;
+    private final RuleChangeService ruleChangeService;
     private final GameModeRepository gameModeRepository;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -41,6 +42,11 @@ public class BatchCheckerService {
 
         SavedBatch batch = savedBatchRepository.findById(request.batchId())
                 .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
+        ruleChangeService.activateDueForGame(batch.getGameMode().getId());
+        if (batch.isInvalidRulesChanged()) {
+            throw new BadRequestException("This batch is invalid because the game rules changed",
+                    "BATCH_RULES_CHANGED", Map.of("batchId", batch.getId()));
+        }
 
         Long gameModeId = (batch.getGameMode() == null) ? null : batch.getGameMode().getId();
         if (gameModeId == null) throw new BadRequestException("SavedBatch is missing gameMode link.");
@@ -60,7 +66,8 @@ public class BatchCheckerService {
         }
 
         // Get winning numbers via the correct service
-        DrawResponse draw = drawService.getWinningNumbersForCheck(gameModeId, stateCode, request.drawDate());
+        DrawResponse draw = drawService.getWinningNumbersForCheck(
+                gameModeId, stateCode, request.drawDate(), request.drawSlot());
         LocalDate drawDate = draw.getDrawDate();
 
         List<Ticket> tickets = ticketRepository.findBySavedBatch_IdOrderBySpecNumberAscTicketNumberAsc(batch.getId());

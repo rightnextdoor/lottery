@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDate;
+import java.util.*;
 
 @Entity
 @Table(name = "rules")
@@ -49,6 +50,19 @@ public class Rules {
 
     @Column(name = "red_allow_repeats", nullable = false)
     private Boolean redAllowRepeats;
+
+    @ElementCollection
+    @CollectionTable(name = "rules_play_type", joinColumns = @JoinColumn(name = "rules_id"))
+    @Enumerated(EnumType.STRING)
+    @Column(name = "play_type", length = 20)
+    @Builder.Default
+    private Set<PlayType> supportedPlayTypes = new LinkedHashSet<>();
+
+    @ElementCollection
+    @CollectionTable(name = "rules_winning_condition", joinColumns = @JoinColumn(name = "rules_id"))
+    @OrderColumn(name = "condition_position")
+    @Builder.Default
+    private List<WinningCondition> winningConditions = new ArrayList<>();
 
     @PrePersist
     @PreUpdate

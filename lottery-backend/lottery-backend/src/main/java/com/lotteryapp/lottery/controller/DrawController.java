@@ -18,6 +18,11 @@ public class DrawController {
         this.drawService = drawService;
     }
 
+    @PostMapping("/assign-time-slot")
+    public ApiResponse<DrawResponse> assignTimeSlot(@Valid @RequestBody AssignDrawTimeSlotRequest request) {
+        return drawService.assignTimeSlot(request);
+    }
+
     @PostMapping("/latest")
     public ApiResponse<DrawBundleResponse> latest(@Valid @RequestBody GetLatestDrawRequest request) {
         return drawService.getLatest(request);

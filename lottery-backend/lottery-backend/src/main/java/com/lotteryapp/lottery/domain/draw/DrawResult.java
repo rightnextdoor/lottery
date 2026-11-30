@@ -17,8 +17,8 @@ import java.time.ZoneOffset;
         name = "draw_result",
         uniqueConstraints = {
                 @UniqueConstraint(
-                        name = "uk_draw_game_date",
-                        columnNames = {"game_mode_id", "draw_date"}
+                        name = "uk_draw_game_date_slot",
+                        columnNames = {"game_mode_id", "draw_date", "draw_slot"}
                 )
         },
         indexes = {
@@ -42,6 +42,18 @@ public class DrawResult {
 
     @Column(name = "draw_date", nullable = false)
     private LocalDate drawDate;
+
+    @Column(name = "draw_slot", nullable = false, length = 40,
+            columnDefinition = "varchar(40) default 'DEFAULT'")
+    @Builder.Default
+    private String drawSlot = "DEFAULT";
+
+    @Column(name = "draw_time_local")
+    private java.time.LocalTime drawTimeLocal;
+
+    @Column(name = "format_version", nullable = false, columnDefinition = "bigint default 0")
+    @Builder.Default
+    private long formatVersion = 0;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;

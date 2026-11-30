@@ -2,6 +2,8 @@ package com.lotteryapp.lottery.dto.source.request;
 
 import com.lotteryapp.lottery.domain.source.SourceType;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.*;
 
 @Data
@@ -9,6 +11,10 @@ import lombok.*;
 @NoArgsConstructor
 @AllArgsConstructor
 public class UpdateSourceRequest {
+
+    @NotNull
+    @Positive
+    private Long sourceId;
 
     private String stateCode;
     private Long gameModeId;

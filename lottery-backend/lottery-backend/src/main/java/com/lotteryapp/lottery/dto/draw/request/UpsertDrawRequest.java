@@ -23,4 +23,5 @@ public class UpsertDrawRequest {
     private BigDecimal cashValue;
     private LocalTime drawTimeLocal;
     private String drawTimeZoneId;
+    private String drawSlot;
 }

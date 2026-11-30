@@ -33,7 +33,8 @@ public class ApiExceptionHandler {
     @ExceptionHandler(IngestionFailureException.class)
     public ResponseEntity<ErrorResponse> handleIngestionFailure(IngestionFailureException ex) {
         // Map to different statuses so the frontend can branch even without reading details
-        HttpStatus status = (ex.getReason() == IngestionFailureReason.CHECK_BACK_LATER)
+        HttpStatus status = (ex.getReason() == IngestionFailureReason.CHECK_BACK_LATER
+                || ex.getReason() == IngestionFailureReason.SOURCES_FAILED)
                 ? HttpStatus.SERVICE_UNAVAILABLE
                 : HttpStatus.UNPROCESSABLE_ENTITY;
 

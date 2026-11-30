@@ -11,6 +11,8 @@ public class DrawSyncStatusResponse {
 
     private LocalDate latestStoredDrawDate;
     private LocalDate latestExpectedDrawDate;
+    private String latestStoredDrawSlot;
+    private String latestExpectedDrawSlot;
 
     private int missingDrawCountEstimate;
     private long conflictCount;

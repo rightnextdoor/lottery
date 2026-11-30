@@ -7,4 +7,5 @@ import lombok.*;
 public class GetLastDrawsRequest {
     @NotNull private Long gameModeId;
     @NotNull private String stateCode;
+    private String drawSlot;
 }

@@ -31,9 +31,9 @@ public class SourceController {
         return sourceService.create(request);
     }
 
-    @PutMapping("/{sourceId}")
-    public ApiResponse<SourceResponse> update(@PathVariable Long sourceId, @Valid @RequestBody UpdateSourceRequest request) {
-        return sourceService.update(sourceId, request);
+    @PostMapping("/update")
+    public ApiResponse<SourceResponse> update(@Valid @RequestBody UpdateSourceRequest request) {
+        return sourceService.update(request.getSourceId(), request);
     }
 
     @PostMapping("/delete")

@@ -6,4 +6,5 @@ import lombok.*;
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class GetDrawScheduleRequest {
     @NotNull private Long gameModeId;
+    private String drawSlot;
 }

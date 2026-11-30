@@ -9,6 +9,8 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.List;
+import java.util.ArrayList;
 
 @Entity
 @Table(
@@ -36,6 +38,21 @@ public class GameMode {
     @OneToOne(optional = true, cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "rules_id", nullable = true)
     private Rules rules;
+
+    @Column(name = "format_version", nullable = false, columnDefinition = "bigint default 0")
+    @Builder.Default
+    private long formatVersion = 0;
+
+    @OneToMany(mappedBy = "gameMode", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("drawTimeLocal ASC, slotKey ASC")
+    @Builder.Default
+    private List<DrawTimeSlot> drawTimeSlots = new ArrayList<>();
+
+    @ElementCollection
+    @CollectionTable(name = "game_mode_available_state", joinColumns = @JoinColumn(name = "game_mode_id"))
+    @Column(name = "state_code", length = 5)
+    @Builder.Default
+    private Set<String> availableStateCodes = new java.util.HashSet<>();
 
     @Enumerated(EnumType.STRING)
     @Column(name = "scope", nullable = false, length = 15)
@@ -72,6 +89,9 @@ public class GameMode {
 
     @Column(name = "latest_draw_date")
     private LocalDate latestDrawDate;
+
+    @Column(name = "latest_draw_slot", length = 40)
+    private String latestDrawSlot;
 
     @Column(name = "latest_white_winning_csv", length = 200)
     private String latestWhiteWinningCsv;

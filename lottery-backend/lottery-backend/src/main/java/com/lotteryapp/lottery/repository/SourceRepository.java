@@ -4,10 +4,18 @@ import com.lotteryapp.lottery.domain.source.Source;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import java.util.Optional;
 
 import java.util.List;
 
 public interface SourceRepository extends JpaRepository<Source, Long> {
+    boolean existsByGameModeId(Long gameModeId);
+
+    Optional<Source> findByStateCodeIgnoreCaseAndGameModeIdAndPriority(
+            String stateCode,
+            Long gameModeId,
+            Integer priority
+    );
 
     // existing fallback query you already have (keep it)
     List<Source> findByStateCodeInAndGameModeIdAndEnabledOrderByPriorityAsc(

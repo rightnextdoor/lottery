@@ -10,4 +10,6 @@ public class GetDrawByDateRequest {
     @NotNull private Long gameModeId;
     @NotNull private String stateCode;
     @NotNull private LocalDate drawDate;
+    private String drawSlot;
+    private boolean allTimeSlots;
 }

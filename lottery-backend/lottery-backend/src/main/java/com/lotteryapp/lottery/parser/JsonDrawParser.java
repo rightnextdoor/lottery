@@ -9,17 +9,17 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Component
 public class JsonDrawParser implements DrawParser {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
-
-    // money like 100000000 or "$100,000,000"
-    private static final Pattern MONEY = Pattern.compile("\\$?\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)");
 
     @Override
     public SourceType supportedSourceType() {
@@ -56,8 +56,17 @@ public class JsonDrawParser implements DrawParser {
                 LocalDate date = readDate(n, "drawDate", "draw_date", "date");
                 if (date == null) continue;
 
-                List<Integer> white = readIntArray(n, "whiteNumbers", "white_numbers", "numbers", "winningNumbers");
-                List<Integer> red = readIntArray(n, "redNumbers", "red_numbers", "powerball", "megaBall", "bonus");
+                // Prefer explicit pools if present.
+                List<Integer> white = readIntArray(n, "whiteNumbers", "white_numbers");
+                List<Integer> red = readIntArray(n, "redNumbers", "red_numbers");
+
+                // If not present, fall back to common flattened fields.
+                if (white.isEmpty()) {
+                    white = readIntArray(n, "numbers", "winningNumbers", "winning_numbers", "winningNumbersCsv");
+                }
+                if (red.isEmpty()) {
+                    red = readIntArray(n, "powerball", "megaBall", "megaball", "bonus", "bonusBall");
+                }
 
                 Integer mult = readInt(n, "multiplier", "powerPlay", "power_play", "megaplier");
 
@@ -66,6 +75,22 @@ public class JsonDrawParser implements DrawParser {
 
                 LocalTime drawTime = readTime(n, "drawTimeLocal", "draw_time_local", "drawTime", "draw_time", "time");
                 String tz = readText(n, "drawTimeZoneId", "draw_time_zone_id", "timeZoneId", "time_zone_id", "timezone", "timeZone");
+
+                // If we still have no numbers but the payload has an embedded text field, try extracting.
+                if (white.isEmpty()) {
+                    String rawText = readText(n, "text", "raw", "body");
+                    if (rawText != null) {
+                        white = ParserTextSupport.extractInts1to99(rawText);
+                    }
+                }
+
+                if (white.isEmpty() && red.isEmpty()) {
+                    continue;
+                }
+
+                Map<String, Object> meta = new LinkedHashMap<>();
+                meta.put("whiteCount", white.size());
+                meta.put("redCount", red.size());
 
                 out.add(IngestedDraw.builder()
                         .drawDate(date)
@@ -76,6 +101,7 @@ public class JsonDrawParser implements DrawParser {
                         .cashValue(cash)
                         .drawTimeLocal(drawTime)
                         .drawTimeZoneId(tz)
+                        .meta(meta)
                         .build());
             }
 
@@ -92,17 +118,15 @@ public class JsonDrawParser implements DrawParser {
     }
 
     private static LocalDate readDate(JsonNode n, String... keys) {
-        for (String k : keys) {
-            JsonNode v = n.get(k);
-            if (v == null || v.isNull()) continue;
-            String s = v.asText(null);
-            if (s == null || s.isBlank()) continue;
-            try {
-                return LocalDate.parse(s.trim());
-            } catch (Exception ignore) {
-            }
-        }
-        return null;
+        String s = readText(n, keys);
+        if (s == null) return null;
+
+        LocalDate d = ParserTextSupport.parseFlexibleDate(s);
+        if (d != null) return d;
+
+        // Try: sometimes date is embedded in longer text
+        var matches = ParserTextSupport.findAllDates(s);
+        return matches.isEmpty() ? null : matches.get(0).date();
     }
 
     private static List<Integer> readIntArray(JsonNode n, String... keys) {
@@ -110,46 +134,32 @@ public class JsonDrawParser implements DrawParser {
             JsonNode v = n.get(k);
             if (v == null || v.isNull()) continue;
 
-            // sometimes it's a string "1 2 3 4 5"
-            if (v.isTextual()) {
-                String s = v.asText("");
-                List<Integer> nums = extractInts(s);
-                if (!nums.isEmpty()) return nums;
-            }
-
             if (v.isArray()) {
                 List<Integer> out = new ArrayList<>();
                 for (JsonNode item : v) {
-                    if (item == null || item.isNull()) continue;
-                    if (item.canConvertToInt()) out.add(item.asInt());
-                    else if (item.isTextual()) {
-                        try { out.add(Integer.parseInt(item.asText().trim())); } catch (Exception ignore) {}
-                    }
+                    Integer x = asInt(item);
+                    if (x != null) out.add(x);
                 }
+                return out;
+            }
+
+            if (v.isTextual()) {
+                List<Integer> out = ParserTextSupport.extractInts1to99(v.asText(""));
                 if (!out.isEmpty()) return out;
             }
+
+            Integer single = asInt(v);
+            if (single != null) return List.of(single);
         }
-        return new ArrayList<>();
+
+        return List.of();
     }
 
     private static Integer readInt(JsonNode n, String... keys) {
         for (String k : keys) {
             JsonNode v = n.get(k);
-            if (v == null || v.isNull()) continue;
-            if (v.canConvertToInt()) return v.asInt();
-            if (v.isTextual()) {
-                try { return Integer.parseInt(v.asText().trim()); } catch (Exception ignore) {}
-            }
-        }
-        return null;
-    }
-
-    private static String readText(JsonNode n, String... keys) {
-        for (String k : keys) {
-            JsonNode v = n.get(k);
-            if (v == null || v.isNull()) continue;
-            String s = v.asText(null);
-            if (s != null && !s.isBlank()) return s.trim();
+            Integer x = asInt(v);
+            if (x != null) return x;
         }
         return null;
     }
@@ -158,70 +168,57 @@ public class JsonDrawParser implements DrawParser {
         for (String k : keys) {
             JsonNode v = n.get(k);
             if (v == null || v.isNull()) continue;
-            if (v.isNumber()) return v.asLong();
-            if (v.isTextual()) {
-                Long parsed = parseMoney(v.asText());
-                if (parsed != null) return parsed;
+
+            if (v.isNumber()) {
+                try {
+                    return v.longValue();
+                } catch (Exception ignore) {
+                }
+            }
+
+            String s = v.asText(null);
+            if (s == null || s.isBlank()) continue;
+
+            String norm = s.trim().replaceAll("\\s+", " ");
+            Matcher m = ParserTextSupport.MONEY.matcher(norm);
+            if (m.find()) {
+                try {
+                    return Long.parseLong(m.group(1).replace(",", ""));
+                } catch (Exception ignore) {
+                }
             }
         }
         return null;
     }
 
     private static LocalTime readTime(JsonNode n, String... keys) {
+        String s = readText(n, keys);
+        if (s == null || s.isBlank()) return null;
+        return ParserTextSupport.parseTimeFirst(s);
+    }
+
+    private static String readText(JsonNode n, String... keys) {
         for (String k : keys) {
             JsonNode v = n.get(k);
-            if (v == null || v.isNull()) continue;
-            String s = v.asText(null);
-            LocalTime t = parseTime(s);
-            if (t != null) return t;
-        }
-        return null;
-    }
-
-    private static Long parseMoney(String s) {
-        if (s == null) return null;
-        Matcher m = MONEY.matcher(s.replaceAll("\s+", " ").trim());
-        if (!m.find()) return null;
-        try {
-            return Long.parseLong(m.group(1).replace(",", ""));
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private static LocalTime parseTime(String s) {
-        if (s == null) return null;
-        String t = s.trim();
-        if (t.isBlank()) return null;
-
-        // ISO HH:mm[:ss]
-        try {
-            if (t.length() >= 5 && t.charAt(2) == ':') {
-                return LocalTime.parse(t.length() > 8 ? t.substring(0, 8) : t);
+            if (v != null && !v.isNull()) {
+                String s = v.asText(null);
+                if (s != null && !s.isBlank()) return s;
             }
-        } catch (Exception ignore) {}
-
-        // 12h like 10:59 PM
-        Matcher m = Pattern.compile("\b(1[0-2]|0?[1-9]):([0-5]\\d)\s*(AM|PM)\b", Pattern.CASE_INSENSITIVE).matcher(t);
-        if (m.find()) {
-            int hh = Integer.parseInt(m.group(1));
-            int mm = Integer.parseInt(m.group(2));
-            String ap = m.group(3).toUpperCase(Locale.ROOT);
-            if ("PM".equals(ap) && hh != 12) hh += 12;
-            if ("AM".equals(ap) && hh == 12) hh = 0;
-            return LocalTime.of(hh, mm);
         }
-
         return null;
     }
 
-    private static List<Integer> extractInts(String s) {
-        if (s == null) return List.of();
-        Matcher m = Pattern.compile("\b\\d{1,2}\b").matcher(s);
-        List<Integer> out = new ArrayList<>();
-        while (m.find()) {
-            try { out.add(Integer.parseInt(m.group(0))); } catch (Exception ignore) {}
+    private static Integer asInt(JsonNode v) {
+        if (v == null || v.isNull()) return null;
+        try {
+            if (v.isInt() || v.isLong()) return v.intValue();
+            if (v.isTextual()) {
+                String s = v.asText("").trim();
+                if (s.isBlank()) return null;
+                return Integer.parseInt(s);
+            }
+        } catch (Exception ignore) {
         }
-        return out;
+        return null;
     }
 }

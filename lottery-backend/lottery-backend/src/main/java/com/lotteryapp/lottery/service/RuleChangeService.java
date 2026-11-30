@@ -1,0 +1,177 @@
+package com.lotteryapp.lottery.service;
+
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+import com.lotteryapp.common.exception.*;
+import com.lotteryapp.lottery.domain.gamemode.*;
+import com.lotteryapp.lottery.dto.rules.response.RuleChangeResponse;
+import com.lotteryapp.lottery.repository.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.*;
+import java.util.*;
+
+@Service
+@RequiredArgsConstructor
+public class RuleChangeService {
+    private final GameModeRepository gameModeRepository;
+    private final RuleChangeRepository changeRepository;
+    private final DrawResultRepository drawRepository;
+    private final DrawConflictRepository conflictRepository;
+    private final SavedBatchRepository batchRepository;
+    private final NumberBallService numberBallService;
+    private final EntityManager entityManager;
+    private final JsonMapper mapper = JsonMapper.builder().build();
+
+    @Transactional
+    public GameMode activateDueForGame(Long _gameModeId) {
+        GameMode mode = gameModeRepository.findLockedById(_gameModeId)
+                .orElseThrow(() -> new NotFoundException("GameMode not found"));
+        entityManager.refresh(mode, LockModeType.PESSIMISTIC_WRITE);
+        activateDue(mode);
+        return mode;
+    }
+
+    private void activateDue(GameMode _mode) {
+        LocalDate today = LocalDate.now(zoneFor(_mode));
+        for (RuleChange change : changeRepository.findByGameModeIdAndStatusOrderByEffectiveDateAsc(
+                _mode.getId(), RuleChange.Status.PENDING)) {
+            if (change.getEffectiveDate().isAfter(today)) continue;
+            if (change.getBaseFormatVersion() != _mode.getFormatVersion()) {
+                change.setStatus(RuleChange.Status.SUPERSEDED);
+                continue;
+            }
+            RulesDefinition next = decode(change.getDefinitionJson(), RulesDefinition.class).validated();
+            boolean replacing = _mode.getRules() != null;
+            if (replacing) {
+                conflictRepository.deleteAll(conflictRepository.findAllByGameModeId(_mode.getId()));
+                conflictRepository.flush();
+                drawRepository.deleteAll(drawRepository.findByGameModeIdOrderByDrawDateDesc(
+                        _mode.getId(), org.springframework.data.domain.Pageable.unpaged()));
+                drawRepository.flush();
+                batchRepository.findAllByGameModeId(_mode.getId()).forEach(batch -> batch.setInvalidRulesChanged(true));
+            } else {
+                _mode.setRules(new Rules());
+            }
+            next.applyTo(_mode.getRules());
+            _mode.setFormatVersion(_mode.getFormatVersion() + 1);
+            _mode.setTierRangeStartDate(null);
+            _mode.setTierRangeEndDate(null);
+            _mode.setLatestDrawDate(null);
+            _mode.setLatestDrawSlot(null);
+            _mode.setLatestWhiteWinningCsv(null);
+            _mode.setLatestRedWinningCsv(null);
+            _mode.setLatestJackpotAmount(null);
+            _mode.setLatestCashValue(null);
+            _mode.setStatus(GameModeStatus.OUT_OF_DATE);
+            gameModeRepository.saveAndFlush(_mode);
+            numberBallService.initializeForGameMode(_mode);
+            change.setStatus(RuleChange.Status.APPLIED);
+            change.setAppliedAt(Instant.now());
+        }
+    }
+
+    @Transactional
+    public RuleChange schedule(GameMode _mode, RulesDefinition _next, boolean _official) {
+        for (RuleChange pending : changeRepository.findByGameModeIdAndStatusOrderByEffectiveDateAsc(
+                _mode.getId(), RuleChange.Status.PENDING)) {
+            if (pending.getBaseFormatVersion() == _mode.getFormatVersion()
+                    && decode(pending.getDefinitionJson(), RulesDefinition.class).snapshot().equals(_next.snapshot())
+                    && pending.isOfficial() == _official) {
+                activateDue(_mode);
+                return pending;
+            }
+            pending.setStatus(RuleChange.Status.SUPERSEDED);
+        }
+        RuleChange change = new RuleChange();
+        change.setGameMode(_mode);
+        change.setEffectiveDate(_next.formatStartDate());
+        change.setOfficial(_official);
+        change.setBaseFormatVersion(_mode.getFormatVersion());
+        change.setDefinitionJson(encode(_next));
+        change.setDifferencesJson(encode(_next.differences(_mode.getRules() == null
+                ? null : RulesDefinition.from(_mode.getRules()).validated())));
+        changeRepository.saveAndFlush(change);
+        activateDue(_mode);
+        return change;
+    }
+
+    @Transactional
+    public List<RuleChangeResponse> changes(Long _gameModeId) {
+        activateDueForGame(_gameModeId);
+        return changeRepository.findByGameModeIdOrderByCreatedAtDesc(_gameModeId)
+                .stream().map(this::response).toList();
+    }
+
+    @Transactional
+    public void acknowledge(Long _gameModeId, Long _changeId) {
+        RuleChange change = changeRepository.findById(_changeId)
+                .orElseThrow(() -> new NotFoundException("Rule change not found"));
+        if (!change.getGameMode().getId().equals(_gameModeId)) {
+            throw new BadRequestException("Rule change belongs to another game");
+        }
+        change.setNotificationAcknowledged(true);
+    }
+
+    @Transactional
+    public void deleteForGame(Long _gameModeId) {
+        changeRepository.deleteAll(changeRepository.findByGameModeIdOrderByCreatedAtDesc(_gameModeId));
+        changeRepository.flush();
+    }
+
+    @Transactional
+    public void recordInformationChange(GameMode _mode, Map<String, Object> _differences) {
+        if (_differences.isEmpty()) return;
+        RuleChange change = new RuleChange();
+        change.setGameMode(_mode);
+        change.setKind(RuleChange.Kind.GAME_INFO);
+        change.setStatus(RuleChange.Status.APPLIED);
+        change.setOfficial(true);
+        change.setEffectiveDate(LocalDate.now(zoneFor(_mode)));
+        change.setBaseFormatVersion(_mode.getFormatVersion());
+        change.setDefinitionJson("null");
+        change.setDifferencesJson(encode(_differences));
+        change.setAppliedAt(Instant.now());
+        changeRepository.save(change);
+    }
+
+    public RuleChangeResponse response(RuleChange _change) {
+        try {
+            return new RuleChangeResponse(_change.getId(), _change.getGameMode().getId(),
+                    _change.getEffectiveDate(), _change.isOfficial(), _change.getStatus(), _change.getKind(),
+                    decode(_change.getDefinitionJson(), RulesDefinition.class),
+                    mapper.readValue(_change.getDifferencesJson(), new TypeReference<Map<String, Object>>() {}),
+                    _change.getAppliedAt(), _change.isNotificationAcknowledged());
+        } catch (tools.jackson.core.JacksonException exception) {
+            throw new IllegalStateException("Cannot read stored rule-change summary", exception);
+        }
+    }
+
+    public String encode(Object _value) {
+        try {
+            return mapper.writeValueAsString(_value);
+        } catch (tools.jackson.core.JacksonException exception) {
+            throw new IllegalStateException("Cannot store rule change", exception);
+        }
+    }
+
+    private <T> T decode(String _json, Class<T> _type) {
+        try {
+            return mapper.readValue(_json, _type);
+        } catch (tools.jackson.core.JacksonException exception) {
+            throw new IllegalStateException("Cannot read stored rule change", exception);
+        }
+    }
+
+    public static ZoneId zoneFor(GameMode _mode) {
+        String zone = _mode.getDrawTimeZoneId();
+        if ((zone == null || zone.isBlank()) && !_mode.getDrawTimeSlots().isEmpty()) {
+            zone = _mode.getDrawTimeSlots().get(0).getDrawTimeZoneId();
+        }
+        return zone == null || zone.isBlank() ? ZoneId.of("America/Chicago") : ZoneId.of(zone);
+    }
+}

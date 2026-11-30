@@ -1,5 +1,9 @@
 package com.lotteryapp.lottery.dto.gamemode.response;
 
+import com.lotteryapp.lottery.dto.gamemode.DrawTimeSlotDto;
+import java.util.List;
+import com.lotteryapp.lottery.service.DrawScheduleService.ScheduledDraw;
+
 import com.lotteryapp.lottery.domain.gamemode.DrawDay;
 import com.lotteryapp.lottery.domain.gamemode.GameModeStatus;
 import com.lotteryapp.lottery.domain.gamemode.GameScope;
@@ -40,6 +44,8 @@ public class GameModeResponse {
     private String drawTimeZoneId;
 
     private LocalDate latestDrawDate;
+    private String latestDrawSlot;
+    private boolean stateAvailabilityKnown;
     private String latestWhiteWinningCsv;
     private String latestRedWinningCsv;
 
@@ -47,4 +53,8 @@ public class GameModeResponse {
     private BigDecimal latestCashValue;
 
     private GameModeStatus status;
+    private List<DrawTimeSlotDto> drawTimeSlots;
+    private Set<String> availableStateCodes;
+    private long formatVersion;
+    private ScheduledDraw nextDraw;
 }

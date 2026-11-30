@@ -8,7 +8,6 @@ import org.springframework.stereotype.Component;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -16,18 +15,7 @@ import java.util.regex.Pattern;
 @Component
 public class CsvDrawParser implements DrawParser {
 
-    private static final Pattern INT = Pattern.compile("\\b\\d{1,2}\\b");
-
-    private static final Pattern MONEY = Pattern.compile("\\$?\\s*([0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)");
-
-
-    private static final List<DateTimeFormatter> DATE_FORMATS = List.of(
-            DateTimeFormatter.ISO_LOCAL_DATE,
-            DateTimeFormatter.ofPattern("M/d/yyyy"),
-            DateTimeFormatter.ofPattern("MM/dd/yyyy"),
-            DateTimeFormatter.ofPattern("M-d-yyyy"),
-            DateTimeFormatter.ofPattern("MM-d-yyyy")
-    );
+    private static final Pattern INT_1_2 = Pattern.compile("\\b\\d{1,2}\\b");
 
     @Override
     public SourceType supportedSourceType() {
@@ -59,7 +47,7 @@ public class CsvDrawParser implements DrawParser {
 
         Integer dateCol = first(idx, "draw date", "draw_date", "date");
         Integer winningCol = first(idx, "winning numbers", "winning_numbers", "winningnumbers", "numbers");
-        Integer multCol  = first(idx, "multiplier", "power play", "power_play", "megaplier");
+        Integer multCol = first(idx, "multiplier", "power play", "power_play", "megaplier");
 
         // optional metadata columns (best-effort)
         Integer jackpotCol = first(idx, "jackpot", "jackpot_amount", "jackpot amount", "estimated jackpot", "estimated_jackpot");
@@ -77,34 +65,28 @@ public class CsvDrawParser implements DrawParser {
             List<String> row = parseCsvRow(lines.get(i));
             if (row.isEmpty()) continue;
 
-            LocalDate date = parseDate(cell(row, dateCol));
+            LocalDate date = ParserTextSupport.parseFlexibleDate(cell(row, dateCol));
             if (date == null) continue;
 
             String winning = cell(row, winningCol);
             if (winning == null || winning.isBlank()) continue;
 
-            List<Integer> nums = extractInts(winning);
-            if (nums.size() < 5) continue;
-
-            // Heuristic: first 5 are white, last is red (Powerball/Mega Ball).
-            // Some games have different counts; the service layer should validate against Rules.
-            List<Integer> whites = new ArrayList<>(nums.subList(0, Math.min(5, nums.size())));
-            List<Integer> reds = new ArrayList<>();
-            if (nums.size() > 5) {
-                reds.add(nums.get(nums.size() - 1));
-            }
+            // Important: DO NOT assume (5 white + 1 red). State games vary widely.
+            // We capture all parsed numbers in whiteNumbers for now.
+            // DrawService can later split into white/red using Rules.
+            List<Integer> nums = extractInts1to99(winning);
+            if (nums.isEmpty()) continue;
 
             Integer mult = parseInt(cell(row, multCol));
-
             Long jackpot = parseMoney(cell(row, jackpotCol));
             Long cash = parseMoney(cell(row, cashCol));
-            LocalTime drawTime = parseTime(cell(row, timeCol));
-            String tz = normText(cell(row, tzCol));
+            LocalTime drawTime = ParserTextSupport.parseTimeFirst(nz(cell(row, timeCol)));
+            String tz = nz(cell(row, tzCol));
 
             out.add(IngestedDraw.builder()
                     .drawDate(date)
-                    .whiteNumbers(whites)
-                    .redNumbers(reds)
+                    .whiteNumbers(nums)
+                    .redNumbers(List.of())
                     .multiplier(mult)
                     .jackpotAmount(jackpot)
                     .cashValue(cash)
@@ -120,42 +102,22 @@ public class CsvDrawParser implements DrawParser {
         return out;
     }
 
-    private static Map<String, Integer> indexHeader(List<String> header) {
-        Map<String, Integer> out = new HashMap<>();
-        for (int i = 0; i < header.size(); i++) {
-            out.put(norm(header.get(i)), i);
+    private static List<Integer> extractInts1to99(String s) {
+        if (s == null) return List.of();
+        List<Integer> out = new ArrayList<>();
+        Matcher m = INT_1_2.matcher(s);
+        while (m.find()) {
+            try {
+                int v = Integer.parseInt(m.group(0));
+                if (v >= 1 && v <= 99) out.add(v);
+            } catch (Exception ignore) {
+            }
         }
         return out;
     }
 
-    private static String norm(String s) {
-        if (s == null) return "";
-        return s.trim().toLowerCase(Locale.ROOT).replace("_", " ");
-    }
-
-    private static Integer first(Map<String, Integer> idx, String... keys) {
-        for (String k : keys) {
-            Integer v = idx.get(norm(k));
-            if (v != null) return v;
-        }
-        return null;
-    }
-
-    private static String cell(List<String> row, Integer col) {
-        if (col == null || col < 0 || col >= row.size()) return null;
-        String v = row.get(col);
-        return v == null ? null : v.trim();
-    }
-
-    private static LocalDate parseDate(String s) {
-        if (s == null || s.isBlank()) return null;
-        String t = s.trim();
-        for (DateTimeFormatter f : DATE_FORMATS) {
-            try {
-                return LocalDate.parse(t, f);
-            } catch (Exception ignore) {}
-        }
-        return null;
+    private static String nz(String s) {
+        return s == null ? null : s.trim();
     }
 
     private static Integer parseInt(String s) {
@@ -169,57 +131,41 @@ public class CsvDrawParser implements DrawParser {
 
     private static Long parseMoney(String s) {
         if (s == null || s.isBlank()) return null;
-        Matcher m = MONEY.matcher(s);
-        if (!m.find()) return null;
-        try {
-            return Long.parseLong(m.group(1).replace(",", ""));
-        } catch (Exception e) {
-            return null;
-        }
+        return ParserTextSupport.parseMoneyFirst(s);
     }
 
-    private static LocalTime parseTime(String s) {
-        if (s == null || s.isBlank()) return null;
-        String t = s.trim();
-
-        // ISO HH:mm[:ss]
-        try {
-            if (t.length() >= 5 && t.charAt(2) == ':') {
-                return LocalTime.parse(t.length() > 8 ? t.substring(0, 8) : t);
-            }
-        } catch (Exception ignore) {}
-
-        // 12h
-        Matcher m = Pattern.compile("\b(1[0-2]|0?[1-9]):([0-5]\\d)\\s*(AM|PM)\b", Pattern.CASE_INSENSITIVE).matcher(t);
-        if (m.find()) {
-            int hh = Integer.parseInt(m.group(1));
-            int mm = Integer.parseInt(m.group(2));
-            String ap = m.group(3).toUpperCase(Locale.ROOT);
-            if ("PM".equals(ap) && hh != 12) hh += 12;
-            if ("AM".equals(ap) && hh == 12) hh = 0;
-            return LocalTime.of(hh, mm);
+    private static Integer first(Map<String, Integer> idx, String... keys) {
+        for (String k : keys) {
+            Integer v = idx.get(normKey(k));
+            if (v != null) return v;
         }
-
         return null;
     }
 
-    private static String normText(String s) {
-        if (s == null) return null;
-        String t = s.trim();
-        return t.isBlank() ? null : t;
-    }
-
-    private static List<Integer> extractInts(String s) {
-        List<Integer> out = new ArrayList<>();
-        if (s == null) return out;
-        Matcher m = INT.matcher(s);
-        while (m.find()) {
-            try { out.add(Integer.parseInt(m.group(0))); } catch (Exception ignore) {}
+    private static Map<String, Integer> indexHeader(List<String> header) {
+        Map<String, Integer> idx = new HashMap<>();
+        for (int i = 0; i < header.size(); i++) {
+            String key = normKey(header.get(i));
+            if (!key.isBlank()) idx.putIfAbsent(key, i);
         }
-        return out;
+        return idx;
     }
 
-    // Minimal CSV row parser that respects quotes
+    private static String normKey(String s) {
+        if (s == null) return "";
+        return s.trim().toLowerCase(Locale.ROOT).replace("_", " ");
+    }
+
+    private static String cell(List<String> row, Integer col) {
+        if (col == null) return null;
+        if (col < 0 || col >= row.size()) return null;
+        String v = row.get(col);
+        if (v == null) return null;
+        v = v.trim();
+        return v.isBlank() ? null : v;
+    }
+
+    // Minimal CSV row parser (supports quotes)
     private static List<String> parseCsvRow(String line) {
         if (line == null) return List.of();
         List<String> out = new ArrayList<>();
@@ -230,8 +176,8 @@ public class CsvDrawParser implements DrawParser {
             char c = line.charAt(i);
 
             if (c == '"') {
+                // escaped quote
                 if (inQuotes && i + 1 < line.length() && line.charAt(i + 1) == '"') {
-                    // escaped quote
                     cur.append('"');
                     i++;
                 } else {
@@ -250,6 +196,6 @@ public class CsvDrawParser implements DrawParser {
         }
 
         out.add(cur.toString());
-        return out.stream().map(String::trim).toList();
+        return out;
     }
 }

@@ -1,5 +1,10 @@
 package com.lotteryapp.lottery.dto.rules.response;
 
+import com.lotteryapp.lottery.domain.gamemode.PlayType;
+import java.util.Set;
+import com.lotteryapp.lottery.domain.gamemode.WinningCondition;
+import java.util.List;
+
 import lombok.*;
 
 import java.time.LocalDate;
@@ -26,4 +31,9 @@ public class RulesResponse {
     private Integer redPickCount;
     private Boolean redOrdered;
     private Boolean redAllowRepeats;
+    private Set<PlayType> supportedPlayTypes;
+    private List<WinningCondition> winningConditions;
+
+    private long formatVersion;
+    private boolean winningConditionsAvailable;
 }

@@ -11,6 +11,7 @@ public class DrawConflictResponse {
     private Long drawResultId;
     private Long gameModeId;
     private LocalDate drawDate;
+    private String drawSlot;
 
     private List<Integer> manualWhite;
     private List<Integer> manualRed;

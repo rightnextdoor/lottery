@@ -6,5 +6,10 @@ import java.time.LocalDate;
 
 public record BatchCheckRequest(
         @NotNull Long batchId,
-        LocalDate drawDate
-) {}
+        LocalDate drawDate,
+        String drawSlot
+) {
+    public BatchCheckRequest(Long batchId, LocalDate drawDate) {
+        this(batchId, drawDate, null);
+    }
+}

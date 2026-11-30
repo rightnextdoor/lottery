@@ -24,6 +24,7 @@ import com.lotteryapp.lottery.repository.NumberBallRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -92,6 +93,7 @@ public class TierService {
      * - whiteBalls/redBalls (service loads)
      * Then we save mutated balls (service persists).
      */
+    @Transactional
     public ApiResponse<UpdateTierRangeResponse> updateTierRange(UpdateTierRangeRequest request) {
         Long gameModeId = request.getGameModeId();
 

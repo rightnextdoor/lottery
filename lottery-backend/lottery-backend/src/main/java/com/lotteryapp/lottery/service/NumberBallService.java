@@ -104,6 +104,7 @@ public class NumberBallService {
         }
 
         numberBallRepository.deleteByGameModeId(gameMode.getId());
+        numberBallRepository.flush();
 
         List<NumberBall> created = new ArrayList<>();
 
@@ -111,7 +112,8 @@ public class NumberBallService {
             created.addAll(createPool(gameMode, PoolType.WHITE, rules.getWhiteMin(), rules.getWhiteMax()));
         }
 
-        if (rules.getRedMin() != null && rules.getRedMax() != null) {
+        if (rules.getRedPickCount() != null && rules.getRedPickCount() > 0
+                && rules.getRedMin() != null && rules.getRedMax() != null) {
             created.addAll(createPool(gameMode, PoolType.RED, rules.getRedMin(), rules.getRedMax()));
         }
 

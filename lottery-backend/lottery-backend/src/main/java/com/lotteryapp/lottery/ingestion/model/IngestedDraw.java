@@ -33,4 +33,5 @@ public class IngestedDraw {
     private Long cashValue;
     private LocalTime drawTimeLocal;
     private String drawTimeZoneId;
+    private String drawSlot;
 }

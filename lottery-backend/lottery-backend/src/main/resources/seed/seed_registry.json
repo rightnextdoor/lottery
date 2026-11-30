@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "seeds": [
+    {
+      "seedKey": "STATES",
+      "path": "classpath:seed/states_seed.json"
+    },
+    {
+      "seedKey": "GAME_MODES",
+      "path": "classpath:seed/game_modes_seed.json"
+    },
+    {
+      "seedKey": "SOURCES",
+      "path": "classpath:seed/sources_seed.json"
+    }
+  ]
+}

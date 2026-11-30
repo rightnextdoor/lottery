@@ -1,5 +1,7 @@
 package com.lotteryapp.lottery.ingestion.model;
 
+import com.lotteryapp.lottery.dto.gamemode.DrawTimeSlotDto;
+
 import lombok.*;
 
 import java.time.Instant;
@@ -28,4 +30,5 @@ public class IngestedSchedule {
 
     private LocalTime drawTimeLocal;
     private String drawTimeZoneId;
+    private List<DrawTimeSlotDto> drawTimeSlots;
 }

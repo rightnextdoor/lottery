@@ -1,5 +1,10 @@
 package com.lotteryapp.lottery.dto.gamemode.request;
 
+import java.time.LocalTime;
+import jakarta.validation.Valid;
+import com.lotteryapp.lottery.dto.gamemode.DrawTimeSlotDto;
+import java.util.List;
+
 import com.lotteryapp.lottery.domain.gamemode.DrawDay;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
@@ -19,4 +24,9 @@ public class UpdateGameModeRequest {
     private String displayName;
 
     private Set<DrawDay> drawDays;
+    private LocalTime drawTimeLocal;
+    private String drawTimeZoneId;
+    @Valid
+    private List<DrawTimeSlotDto> drawTimeSlots;
+    private Set<String> availableStateCodes;
 }

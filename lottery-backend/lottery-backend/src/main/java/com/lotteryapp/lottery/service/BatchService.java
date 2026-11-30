@@ -36,6 +36,7 @@ public class BatchService {
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     private final BatchCheckerService batchCheckerService;
+    private final RuleChangeService ruleChangeService;
 
     @Transactional
     public SavedBatchResponse saveBatch(SaveBatchRequest request) {
@@ -45,8 +46,7 @@ public class BatchService {
             throw new BadRequestException("specResults is required.");
         }
 
-        GameMode gameMode = gameModeRepository.findById(request.gameModeId())
-                .orElseThrow(() -> new NotFoundException("GameMode not found: " + request.gameModeId()));
+        GameMode gameMode = ruleChangeService.activateDueForGame(request.gameModeId());
 
         Instant now = Instant.now();
         String name = buildBatchName(gameMode, now);
@@ -119,10 +119,11 @@ public class BatchService {
         return toSavedBatchResponse(saved, true);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public Page<SavedBatchResponse> listBatches(ListBatchesRequest request) {
         if (request == null) throw new BadRequestException("Request is required.");
         if (request.gameModeId() == null) throw new BadRequestException("gameModeId is required.");
+        ruleChangeService.activateDueForGame(request.gameModeId());
 
         int page = Math.max(0, request.page());
         int size = Math.max(1, request.size());
@@ -134,13 +135,14 @@ public class BatchService {
         return batches.map(b -> toSavedBatchResponse(b, false));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public SavedBatchResponse getBatchDetail(GetBatchDetailRequest request) {
         if (request == null) throw new BadRequestException("Request is required.");
         if (request.batchId() == null) throw new BadRequestException("batchId is required.");
 
         SavedBatch batch = savedBatchRepository.findById(request.batchId())
                 .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
+        ruleChangeService.activateDueForGame(batch.getGameMode().getId());
 
         // detail view: include tickets + records
         return toSavedBatchResponse(batch, true);

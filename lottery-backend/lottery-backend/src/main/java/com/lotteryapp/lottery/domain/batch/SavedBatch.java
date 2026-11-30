@@ -43,6 +43,10 @@ public class SavedBatch {
     @Builder.Default
     private Boolean checked = false;
 
+    @Column(name = "invalid_rules_changed", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean invalidRulesChanged = false;
+
     @OneToMany(mappedBy = "savedBatch", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("specNumber ASC, ticketNumber ASC")
     @Builder.Default
@@ -55,6 +59,7 @@ public class SavedBatch {
 
     @Transient
     public BatchStatus getStatus() {
+        if (invalidRulesChanged) return BatchStatus.INVALID_RULES_CHANGED;
         if (Boolean.TRUE.equals(keepForever)) return BatchStatus.NONE;
 
         Instant exp = expiresAt;

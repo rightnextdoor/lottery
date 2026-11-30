@@ -1,5 +1,10 @@
 package com.lotteryapp.lottery.dto.rules.request;
 
+import com.lotteryapp.lottery.domain.gamemode.PlayType;
+import java.util.Set;
+import com.lotteryapp.lottery.domain.gamemode.WinningCondition;
+import java.util.List;
+
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Min;
 import lombok.*;
@@ -17,10 +22,10 @@ public class UpdateRulesRequest {
 
     private LocalDate formatStartDate;
 
-    @Min(1)
+    @Min(0)
     private Integer whiteMin;
 
-    @Min(1)
+    @Min(0)
     private Integer whiteMax;
 
     @Min(1)
@@ -40,4 +45,9 @@ public class UpdateRulesRequest {
 
     private Boolean redOrdered;
     private Boolean redAllowRepeats;
+    private Set<PlayType> supportedPlayTypes;
+    private List<WinningCondition> winningConditions;
+
+    private Boolean confirmHistoryDeletion;
+    private String confirmationToken;
 }
