@@ -6,6 +6,8 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
 @Getter
 @Setter
@@ -26,11 +28,25 @@ public class Source {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "source_key", length = 120)
+    private String sourceKey;
+
+    @Column(name = "endpoint_key", unique = true, length = 160)
+    private String endpointKey;
+
+    @Column(name = "user_modified", nullable = false, columnDefinition = "boolean default true")
+    @Builder.Default
+    private boolean userModified = true;
+
+    @OneToMany(mappedBy = "source", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<SourceCapabilityHealth> capabilityHealth = new ArrayList<>();
+
     @Column(name = "state_code", nullable = false, length = 16)
     private String stateCode;
 
 
-    @Column(name = "game_mode_id", nullable = false)
+    @Column(name = "game_mode_id")
     private Long gameModeId;
 
 

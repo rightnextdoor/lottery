@@ -12,10 +12,12 @@ import lombok.*;
 @AllArgsConstructor
 public class CreateSourceRequest {
 
+    private String sourceKey;
+    private String endpointKey;
+
     @NotBlank
     private String stateCode;
 
-    @NotNull
     private Long gameModeId;
 
     @Min(0)

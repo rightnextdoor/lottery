@@ -58,6 +58,7 @@ public class SeedLoaderRunner implements ApplicationRunner {
     private final JurisdictionRepository jurisdictionRepository;
     private final GameModeRepository gameModeRepository;
     private final SourceRepository sourceRepository;
+    private final com.lotteryapp.lottery.repository.SourceSeedSuppressionRepository suppressionRepository;
     private final DrawResultRepository drawResultRepository;
     private final GameModeService gameModeService;
 
@@ -456,26 +457,22 @@ public class SeedLoaderRunner implements ApplicationRunner {
 
             for (SourcesSeedFile.SourceSeed s : file.getSources()) {
                 try {
-                    if (s.getModeKey() == null || s.getModeKey().isBlank()) {
-                        report.warn(seedKey, "Skipping source with blank modeKey");
-                        skipped++;
-                        continue;
-                    }
                     if (s.getStateCode() == null || s.getStateCode().isBlank()) {
-                        report.warn(seedKey, "Skipping source with blank stateCode (modeKey=" + s.getModeKey() + ")");
-                        skipped++;
+                        throw new BadRequestException("Source stateCode is required");
+                    }
+                    GameMode gm = null;
+                    if (s.getModeKey() != null && !s.getModeKey().isBlank()) {
+                        gm = gameModeRepository.findByModeKeyIgnoreCase(s.getModeKey())
+                                .orElseThrow(() -> new BadRequestException("Missing game for " + s.getModeKey()));
+                    }
+                    Long gameId = gm == null ? null : gm.getId();
+                    if (s.getEndpointKey() == null || s.getEndpointKey().isBlank()) {
+                        throw new BadRequestException("Seed endpointKey is required");
+                    }
+                    if (suppressionRepository.existsById(s.getEndpointKey())) {
+                        report.info(seedKey, "User-deleted source retained as removed: " + s.getEndpointKey());
                         continue;
                     }
-
-                    GameMode gm = gameModeRepository.findByModeKeyIgnoreCase(s.getModeKey())
-                            .orElse(null);
-                    if (gm == null) {
-                        report.error(seedKey, "Skipping source: missing GameMode for modeKey=" + s.getModeKey()
-                                + " (stateCode=" + s.getStateCode() + ", priority=" + s.getPriority() + ")");
-                        skipped++;
-                        continue;
-                    }
-
                     Integer priority = s.getPriority();
                     if (priority == null) {
                         report.error(seedKey, "Skipping source: priority is null (modeKey=" + s.getModeKey() + ", stateCode=" + s.getStateCode() + ")");
@@ -483,22 +480,32 @@ public class SeedLoaderRunner implements ApplicationRunner {
                         continue;
                     }
 
-                    Optional<Source> existing = sourceRepository.findByStateCodeIgnoreCaseAndGameModeIdAndPriority(
-                            s.getStateCode(),
-                            gm.getId(),
-                            priority
-                    );
+                    Optional<Source> existing = sourceRepository.findByEndpointKey(s.getEndpointKey());
+                    if (existing.isEmpty()) {
+                        List<Source> legacy = sourceRepository.findByStateCodeIgnoreCaseAndGameModeIdAndParserKeyAndUrlTemplate(
+                                s.getStateCode(), gameId, s.getParserKey(), s.getUrlTemplate()).stream()
+                                .filter(row -> row.getEndpointKey() == null).toList();
+                        if (legacy.size() > 1) throw new BadRequestException("Ambiguous legacy source; resolve duplicates first");
+                        if (legacy.size() == 1) {
+                            Source adopted = legacy.get(0);
+                            adopted.setSourceKey(s.getSourceKey());
+                            adopted.setEndpointKey(s.getEndpointKey());
+                            // Existing configuration has unknown provenance. Preserve it as user-managed.
+                            adopted.setUserModified(true);
+                            existing = Optional.of(sourceRepository.save(adopted));
+                        }
+                    }
 
                     if (existing.isPresent()) {
                         // Update existing via service
                         UpdateSourceRequest req = new UpdateSourceRequest();
-                        fillSourceRequest(req, s, gm.getId(), report, seedKey);
-                        sourceService.update(existing.get().getId(), req);
+                        fillSourceRequest(req, s, gameId, report, seedKey);
+                        sourceService.updateFromSeed(existing.get().getId(), req);
                         updated++;
                     } else {
                         CreateSourceRequest req = new CreateSourceRequest();
-                        fillSourceRequest(req, s, gm.getId(), report, seedKey);
-                        sourceService.create(req);
+                        fillSourceRequest(req, s, gameId, report, seedKey);
+                        sourceService.createFromSeed(req);
                         created++;
                     }
 
@@ -510,6 +517,10 @@ public class SeedLoaderRunner implements ApplicationRunner {
             }
 
             report.info(seedKey, "Sources: created=" + created + ", updated=" + updated + ", skipped=" + skipped);
+            if (skipped > 0) {
+                report.warn(seedKey, "Source setup incomplete; successful rows retained, failed rows will retry on restart");
+                return false;
+            }
             updateSeedVersion(seedKey, decision.fileVersion, report);
             return true;
 
@@ -763,6 +774,8 @@ public class SeedLoaderRunner implements ApplicationRunner {
             SourceType type = SourceType.valueOf(s.getSourceType());
 
             if (reqObj instanceof CreateSourceRequest req) {
+                req.setSourceKey(s.getSourceKey());
+                req.setEndpointKey(s.getEndpointKey());
                 req.setStateCode(s.getStateCode());
                 req.setGameModeId(gameModeId);
                 req.setPriority(s.getPriority());
@@ -782,6 +795,8 @@ public class SeedLoaderRunner implements ApplicationRunner {
                 req.setSupportsDrawTime(bool(s.getSupportsDrawTime()));
                 req.setSupportsTimeZone(bool(s.getSupportsTimeZone()));
             } else if (reqObj instanceof UpdateSourceRequest req) {
+                req.setSourceKey(s.getSourceKey());
+                req.setEndpointKey(s.getEndpointKey());
                 req.setStateCode(s.getStateCode());
                 req.setGameModeId(gameModeId);
                 req.setPriority(s.getPriority());

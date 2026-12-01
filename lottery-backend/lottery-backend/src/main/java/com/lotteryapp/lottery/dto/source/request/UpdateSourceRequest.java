@@ -12,6 +12,9 @@ import lombok.*;
 @AllArgsConstructor
 public class UpdateSourceRequest {
 
+    private String sourceKey;
+    private String endpointKey;
+
     @NotNull
     @Positive
     private Long sourceId;

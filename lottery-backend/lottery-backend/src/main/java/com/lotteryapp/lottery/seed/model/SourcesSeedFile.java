@@ -20,6 +20,9 @@ public class SourcesSeedFile {
     @AllArgsConstructor
     public static class SourceSeed {
 
+        private String sourceKey;
+        private String endpointKey;
+
         private String stateCode;
         private String modeKey;
         private Integer priority;

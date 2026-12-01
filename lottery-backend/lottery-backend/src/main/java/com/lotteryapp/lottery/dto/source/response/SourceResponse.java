@@ -12,6 +12,10 @@ import java.time.Instant;
 public class SourceResponse {
 
     private Long id;
+    private String sourceKey;
+    private String endpointKey;
+    private boolean userModified;
+    private java.util.List<SourceCapabilityHealthResponse> capabilityHealth;
 
     private String stateCode;
     private Long gameModeId;

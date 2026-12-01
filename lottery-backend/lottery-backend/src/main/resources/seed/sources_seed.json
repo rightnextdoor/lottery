@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1.1,
+  "schemaVersion": 1.2,
   "generatedAtUtc": "2026-01-08T16:33:38Z",
   "sources": [
     {
@@ -19,7 +19,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.powerball-com",
+      "endpointKey": "MULTI.POWERBALL.5d12d47b5282daa855341768"
     },
     {
       "stateCode": "MULTI",
@@ -38,7 +40,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.powerball-com",
+      "endpointKey": "MULTI.POWERBALL.e496ba6f35480ade25e94a81"
     },
     {
       "stateCode": "MULTI",
@@ -57,7 +61,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.texaslottery-com",
+      "endpointKey": "MULTI.POWERBALL.8ffacb9c266ef44e69b3ca29"
     },
     {
       "stateCode": "MULTI",
@@ -76,7 +82,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.data-ny-gov",
+      "endpointKey": "MULTI.POWERBALL.415ad276d6a6c9b582d00255"
     },
     {
       "stateCode": "MULTI",
@@ -95,7 +103,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.data-ny-gov",
+      "endpointKey": "MULTI.POWERBALL.dcbd5b8b4bedfcda2eb12ca4"
     },
     {
       "stateCode": "MULTI",
@@ -114,7 +124,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.flalottery-com",
+      "endpointKey": "MULTI.POWERBALL.58be98532337bc97411c6307"
     },
     {
       "stateCode": "MULTI",
@@ -133,7 +145,9 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "MULTI.POWERBALL.powerball-com",
+      "endpointKey": "MULTI.POWERBALL.7bd6a777b56350987db3049b"
     },
     {
       "stateCode": "MULTI",
@@ -152,7 +166,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.powerball-com",
+      "endpointKey": "MULTI.POWERBALL.358ed1b0df8bac9a5ce713a6"
     },
     {
       "stateCode": "MULTI",
@@ -171,7 +187,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.nclottery-com",
+      "endpointKey": "MULTI.POWERBALL.4c75148ade5238e3fdd61490"
     },
     {
       "stateCode": "MULTI",
@@ -190,7 +208,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.POWERBALL.floridalottery-com",
+      "endpointKey": "MULTI.POWERBALL.c49da029c58e9e575ac26427"
     },
     {
       "stateCode": "MULTI",
@@ -209,7 +229,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "MULTI.POWERBALL.nclottery-com",
+      "endpointKey": "MULTI.POWERBALL.1588982aeea4932f6003b791"
     },
     {
       "stateCode": "MULTI",
@@ -228,7 +250,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.megamillions-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.8b0d2391faec2e9648fb658e"
     },
     {
       "stateCode": "MULTI",
@@ -247,7 +271,9 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "MULTI.MEGA_MILLIONS.megamillions-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.a6b99d95583bc29ae1c38b21"
     },
     {
       "stateCode": "MULTI",
@@ -266,7 +292,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.texaslottery-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.9170e7ef6720dc08936305da"
     },
     {
       "stateCode": "MULTI",
@@ -285,7 +313,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.data-ny-gov",
+      "endpointKey": "MULTI.MEGA_MILLIONS.c05d7dc645a8cca4a840f388"
     },
     {
       "stateCode": "MULTI",
@@ -304,7 +334,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.data-ny-gov",
+      "endpointKey": "MULTI.MEGA_MILLIONS.6ad1d96c61314469a79eff71"
     },
     {
       "stateCode": "MULTI",
@@ -323,7 +355,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.flalottery-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.3afcaa194711622a9c373873"
     },
     {
       "stateCode": "MULTI",
@@ -342,7 +376,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "MULTI.MEGA_MILLIONS.megamillions-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.4f73adb4c0b92501d6cd955c"
     },
     {
       "stateCode": "MULTI",
@@ -361,7 +397,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.megamillions-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.8a29f701a350adf1ea5d1118"
     },
     {
       "stateCode": "MULTI",
@@ -380,7 +418,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.nclottery-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.52866dbb281bd371fcfc4242"
     },
     {
       "stateCode": "MULTI",
@@ -399,7 +439,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "MULTI.MEGA_MILLIONS.floridalottery-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.333b496010f5901a644b99e3"
     },
     {
       "stateCode": "MULTI",
@@ -418,7 +460,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "MULTI.MEGA_MILLIONS.nclottery-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.f87e1ed26fdd5e64ee68f342"
     },
     {
       "stateCode": "MULTI",
@@ -437,7 +481,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "MULTI.MEGA_MILLIONS.floridalottery-com",
+      "endpointKey": "MULTI.MEGA_MILLIONS.a98e36f8c2d254641517209f"
     },
     {
       "stateCode": "AR",
@@ -456,7 +502,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_3.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_3.46aa44b03e552b1303b2847e"
     },
     {
       "stateCode": "AR",
@@ -475,7 +523,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_3.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_3.267559c51944d0fbe9ce8be4"
     },
     {
       "stateCode": "AR",
@@ -494,13 +544,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_3.lotterypost-com",
+      "endpointKey": "AR.AR_CASH_3.dbb7e72efe80117838068686"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_3",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games",
@@ -513,13 +565,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_3.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_3.5aafd3552372aec10e438419"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_3",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/cash-3",
@@ -532,13 +586,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_3.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_3.16dbd32cb88229109dff495c"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_3",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/",
@@ -551,13 +607,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_3.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_3.8ed32174363545c73e1da3a1"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_3",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/cash-3",
@@ -570,13 +628,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_CASH_3.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_3.3930523621b86bb1df51e681"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_3",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/cash-3/",
@@ -589,13 +649,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_CASH_3.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_3.f69beaf37785a4f01feb55b7"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_3",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/",
@@ -608,9 +670,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_CASH_3.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_3.9290071b4bea749d16963d4c"
     },
-
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_4",
@@ -628,7 +691,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_4.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_4.a9874594437f44f5f6e36c24"
     },
     {
       "stateCode": "AR",
@@ -647,7 +712,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_4.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_4.4a55a3c61eccc34eea4df85a"
     },
     {
       "stateCode": "AR",
@@ -666,13 +733,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_4.lotterypost-com",
+      "endpointKey": "AR.AR_CASH_4.0f3a7846e84501b1d06f8fa8"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_4",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games",
@@ -685,13 +754,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_4.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_4.5aafd3552372aec10e438419"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_4",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/cash-4",
@@ -704,13 +775,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_4.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_4.3a14ffac35518f3870bd3b51"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_4",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/",
@@ -723,13 +796,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_CASH_4.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_4.8ed32174363545c73e1da3a1"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_4",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/cash-4",
@@ -742,13 +817,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_CASH_4.myarkansaslottery-com",
+      "endpointKey": "AR.AR_CASH_4.763a97d045d3bfbc05e51c3a"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_4",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/cash-4/",
@@ -761,13 +838,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_CASH_4.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_4.621a16a65796e8df8e16da72"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_CASH_4",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/",
@@ -780,9 +859,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_CASH_4.lotteryusa-com",
+      "endpointKey": "AR.AR_CASH_4.9290071b4bea749d16963d4c"
     },
-
     {
       "stateCode": "AR",
       "modeKey": "AR_LOTTO",
@@ -800,7 +880,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_LOTTO.myarkansaslottery-com",
+      "endpointKey": "AR.AR_LOTTO.a7b365d68f764d886378108e"
     },
     {
       "stateCode": "AR",
@@ -819,7 +901,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_LOTTO.myarkansaslottery-com",
+      "endpointKey": "AR.AR_LOTTO.dd7f7fb155f2d64ffbb70b9c"
     },
     {
       "stateCode": "AR",
@@ -838,13 +922,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_LOTTO.lotteryusa-com",
+      "endpointKey": "AR.AR_LOTTO.22516fd9a316f0d221d2a532"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_LOTTO",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games",
@@ -857,13 +943,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_LOTTO.myarkansaslottery-com",
+      "endpointKey": "AR.AR_LOTTO.5aafd3552372aec10e438419"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_LOTTO",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/lotto",
@@ -876,13 +964,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_LOTTO.myarkansaslottery-com",
+      "endpointKey": "AR.AR_LOTTO.14ede7b320f9d41d663caa17"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_LOTTO",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/",
@@ -895,13 +985,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_LOTTO.lotteryusa-com",
+      "endpointKey": "AR.AR_LOTTO.8ed32174363545c73e1da3a1"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_LOTTO",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.myarkansaslottery.com/winning-numbers",
@@ -914,13 +1006,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_LOTTO.myarkansaslottery-com",
+      "endpointKey": "AR.AR_LOTTO.7cecd0689e8c51ae5657a912"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_LOTTO",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/lotto",
@@ -933,13 +1027,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_LOTTO.myarkansaslottery-com",
+      "endpointKey": "AR.AR_LOTTO.2830b346af6d26273cf56655"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_LOTTO",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/lotto/",
@@ -952,9 +1048,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_LOTTO.lotteryusa-com",
+      "endpointKey": "AR.AR_LOTTO.5c463abffa51b04ea46f7bc1"
     },
-
     {
       "stateCode": "AR",
       "modeKey": "AR_NATURAL_STATE_JACKPOT",
@@ -972,7 +1069,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.myarkansaslottery-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.383a84b1ef2b70c601617d3b"
     },
     {
       "stateCode": "AR",
@@ -991,7 +1090,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.myarkansaslottery-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.bbf37918fdba8180a56c7630"
     },
     {
       "stateCode": "AR",
@@ -1010,13 +1111,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.lotteryusa-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.948196f27438fe71f5554532"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_NATURAL_STATE_JACKPOT",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games",
@@ -1029,13 +1132,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.myarkansaslottery-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.5aafd3552372aec10e438419"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_NATURAL_STATE_JACKPOT",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/natural-state-jackpot",
@@ -1048,13 +1153,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.myarkansaslottery-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.ac9abc5e954fdaa8fa0387f7"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_NATURAL_STATE_JACKPOT",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/",
@@ -1067,13 +1174,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.lotteryusa-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.8ed32174363545c73e1da3a1"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_NATURAL_STATE_JACKPOT",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.myarkansaslottery.com/winning-numbers",
@@ -1086,13 +1195,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.myarkansaslottery-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.7cecd0689e8c51ae5657a912"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_NATURAL_STATE_JACKPOT",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.myarkansaslottery.com/games/natural-state-jackpot",
@@ -1105,13 +1216,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.myarkansaslottery-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.26c03daf37558b5a7367e766"
     },
     {
       "stateCode": "AR",
       "modeKey": "AR_NATURAL_STATE_JACKPOT",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arkansas/natural-state-jackpot/",
@@ -1124,7 +1237,9 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AR.AR_NATURAL_STATE_JACKPOT.lotteryusa-com",
+      "endpointKey": "AR.AR_NATURAL_STATE_JACKPOT.6577351484646c34299027e3"
     },
     {
       "stateCode": "AZ",
@@ -1143,7 +1258,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_FANTASY_5.arizonalottery-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.2d1438c7ce4a3fd1100cfc37"
     },
     {
       "stateCode": "AZ",
@@ -1162,7 +1279,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_FANTASY_5.lotterypost-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.da4a16daadcfa4b19073922d"
     },
     {
       "stateCode": "AZ",
@@ -1181,13 +1300,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_FANTASY_5.lotteryusa-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.ab715e7e3f0fc383634c439b"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_FANTASY_5",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/",
@@ -1200,13 +1321,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_FANTASY_5.arizonalottery-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.6b2b31f82ead3e97993730d7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_FANTASY_5",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://lotteryvalley.com/arizona/calendar",
@@ -1219,13 +1342,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_FANTASY_5.lotteryvalley-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.283e9d95d9f1e601558a8f92"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_FANTASY_5",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/",
@@ -1238,13 +1363,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_FANTASY_5.lotteryusa-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.64028914d163be0f30caa4b7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_FANTASY_5",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/fantasy-5/",
@@ -1257,13 +1384,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_FANTASY_5.arizonalottery-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.e4f12f69b7d970a39743b83a"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_FANTASY_5",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/fantasy-5/",
@@ -1276,13 +1405,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_FANTASY_5.lotteryusa-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.cd24d2687eb523cd40ec29c6"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_FANTASY_5",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/az/fantasy5",
@@ -1295,9 +1426,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_FANTASY_5.lotterypost-com",
+      "endpointKey": "AZ.AZ_FANTASY_5.fac60cda79e7da3afb1b8dec"
     },
-
     {
       "stateCode": "AZ",
       "modeKey": "AZ_PICK_3",
@@ -1315,7 +1447,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_PICK_3.arizonalottery-com",
+      "endpointKey": "AZ.AZ_PICK_3.24bf04119f02b663d518b935"
     },
     {
       "stateCode": "AZ",
@@ -1334,7 +1468,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_PICK_3.lotterypost-com",
+      "endpointKey": "AZ.AZ_PICK_3.5005efda96a0a14c139afdfe"
     },
     {
       "stateCode": "AZ",
@@ -1353,13 +1489,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_PICK_3.lotteryusa-com",
+      "endpointKey": "AZ.AZ_PICK_3.fb9f5660e924ac02f2d3ce62"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_PICK_3",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/",
@@ -1372,13 +1510,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_PICK_3.arizonalottery-com",
+      "endpointKey": "AZ.AZ_PICK_3.6b2b31f82ead3e97993730d7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_PICK_3",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://lotteryvalley.com/arizona/calendar",
@@ -1391,13 +1531,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_PICK_3.lotteryvalley-com",
+      "endpointKey": "AZ.AZ_PICK_3.283e9d95d9f1e601558a8f92"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_PICK_3",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/",
@@ -1410,13 +1552,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_PICK_3.lotteryusa-com",
+      "endpointKey": "AZ.AZ_PICK_3.64028914d163be0f30caa4b7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_PICK_3",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/pick-3/",
@@ -1429,13 +1573,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_PICK_3.arizonalottery-com",
+      "endpointKey": "AZ.AZ_PICK_3.f8b9695f37e3f84e70681c93"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_PICK_3",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/pick-3/",
@@ -1448,13 +1594,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_PICK_3.lotteryusa-com",
+      "endpointKey": "AZ.AZ_PICK_3.a9e3e4a8829b14859a136a3c"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_PICK_3",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/az/pick3",
@@ -1467,9 +1615,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_PICK_3.lotterypost-com",
+      "endpointKey": "AZ.AZ_PICK_3.2e5f7920f8eea2e7e4d101e5"
     },
-
     {
       "stateCode": "AZ",
       "modeKey": "AZ_THE_PICK",
@@ -1487,7 +1636,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_THE_PICK.arizonalottery-com",
+      "endpointKey": "AZ.AZ_THE_PICK.41bf3b97c59caea3bf82281b"
     },
     {
       "stateCode": "AZ",
@@ -1506,7 +1657,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_THE_PICK.lotterypost-com",
+      "endpointKey": "AZ.AZ_THE_PICK.4463f9396d6c3bee6fa5b364"
     },
     {
       "stateCode": "AZ",
@@ -1525,13 +1678,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_THE_PICK.lotteryusa-com",
+      "endpointKey": "AZ.AZ_THE_PICK.bc8e7f107db479a24eeab5ad"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_THE_PICK",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/",
@@ -1544,13 +1699,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_THE_PICK.arizonalottery-com",
+      "endpointKey": "AZ.AZ_THE_PICK.6b2b31f82ead3e97993730d7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_THE_PICK",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://lotteryvalley.com/arizona/calendar",
@@ -1563,13 +1720,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_THE_PICK.lotteryvalley-com",
+      "endpointKey": "AZ.AZ_THE_PICK.283e9d95d9f1e601558a8f92"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_THE_PICK",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/",
@@ -1582,13 +1741,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_THE_PICK.lotteryusa-com",
+      "endpointKey": "AZ.AZ_THE_PICK.64028914d163be0f30caa4b7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_THE_PICK",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/the-pick/",
@@ -1601,13 +1762,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_THE_PICK.arizonalottery-com",
+      "endpointKey": "AZ.AZ_THE_PICK.77a3d68485844e6a64c8ab02"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_THE_PICK",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/the-pick/",
@@ -1620,13 +1783,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_THE_PICK.lotteryusa-com",
+      "endpointKey": "AZ.AZ_THE_PICK.b5656904c5137cce98368ba4"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_THE_PICK",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/az/thepick",
@@ -1639,9 +1804,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_THE_PICK.lotterypost-com",
+      "endpointKey": "AZ.AZ_THE_PICK.204224fb201e9dbf471b7ce6"
     },
-
     {
       "stateCode": "AZ",
       "modeKey": "AZ_TRIPLE_TWIST",
@@ -1659,7 +1825,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.arizonalottery-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.646a31b2865cedb4b2c178c4"
     },
     {
       "stateCode": "AZ",
@@ -1678,7 +1846,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.lotterypost-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.c4bf6843ce35c059bf2aa341"
     },
     {
       "stateCode": "AZ",
@@ -1697,13 +1867,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.lotteryusa-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.78089ab128ef9dc372e8d9c2"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_TRIPLE_TWIST",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/",
@@ -1716,13 +1888,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.arizonalottery-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.6b2b31f82ead3e97993730d7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_TRIPLE_TWIST",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://lotteryvalley.com/arizona/calendar",
@@ -1735,13 +1909,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.lotteryvalley-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.283e9d95d9f1e601558a8f92"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_TRIPLE_TWIST",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/",
@@ -1754,13 +1930,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.lotteryusa-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.64028914d163be0f30caa4b7"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_TRIPLE_TWIST",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.arizonalottery.com/draw-games/triple-twist/",
@@ -1773,13 +1951,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.arizonalottery-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.4cf5d57aa2272e891bb67bbb"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_TRIPLE_TWIST",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/arizona/triple-twist/",
@@ -1792,13 +1972,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.lotteryusa-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.29174a2f23f3f9972771ffe1"
     },
     {
       "stateCode": "AZ",
       "modeKey": "AZ_TRIPLE_TWIST",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/az/tripletwist",
@@ -1811,7 +1993,9 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "AZ.AZ_TRIPLE_TWIST.lotterypost-com",
+      "endpointKey": "AZ.AZ_TRIPLE_TWIST.024022b2a101edbdf26b7026"
     },
     {
       "stateCode": "CA",
@@ -1830,7 +2014,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_3.calottery-com",
+      "endpointKey": "CA.CA_DAILY_3.b43960b600d8be281a183812"
     },
     {
       "stateCode": "CA",
@@ -1849,7 +2035,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_3.lotterypost-com",
+      "endpointKey": "CA.CA_DAILY_3.ce0a50c1871854a7af29329b"
     },
     {
       "stateCode": "CA",
@@ -1868,13 +2056,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_3.lotteryusa-com",
+      "endpointKey": "CA.CA_DAILY_3.df8d4f7dc5b620e686188ce8"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_3",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games",
@@ -1887,13 +2077,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_3.calottery-com",
+      "endpointKey": "CA.CA_DAILY_3.ba34b22baa06fddff27ccf79"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_3",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca",
@@ -1906,13 +2098,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_3.lotterypost-com",
+      "endpointKey": "CA.CA_DAILY_3.4b0fed04c32a38bd4a1e5e39"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_3",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/california/",
@@ -1925,13 +2119,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_3.lotteryusa-com",
+      "endpointKey": "CA.CA_DAILY_3.c7c5b243526f7ae5a6a558a5"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_3",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games/daily-3",
@@ -1944,13 +2140,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_DAILY_3.calottery-com",
+      "endpointKey": "CA.CA_DAILY_3.9dcdae14b52f7e166d844a41"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_3",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca/daily3",
@@ -1963,13 +2161,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_DAILY_3.lotterypost-com",
+      "endpointKey": "CA.CA_DAILY_3.6b064008b8e082065d316642"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_3",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/california/daily-3/",
@@ -1982,9 +2182,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_DAILY_3.lotteryusa-com",
+      "endpointKey": "CA.CA_DAILY_3.f11add8bda776422a8487664"
     },
-
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_4",
@@ -2002,7 +2203,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_4.calottery-com",
+      "endpointKey": "CA.CA_DAILY_4.f61d28818ea90dd41a6ccd14"
     },
     {
       "stateCode": "CA",
@@ -2021,7 +2224,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_4.lotterypost-com",
+      "endpointKey": "CA.CA_DAILY_4.75f361b206e6a51fb7e74262"
     },
     {
       "stateCode": "CA",
@@ -2040,13 +2245,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_4.lotteryusa-com",
+      "endpointKey": "CA.CA_DAILY_4.6353dd7667fa1acd63c66ea0"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_4",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games",
@@ -2059,13 +2266,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_4.calottery-com",
+      "endpointKey": "CA.CA_DAILY_4.ba34b22baa06fddff27ccf79"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_4",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca",
@@ -2078,13 +2287,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_4.lotterypost-com",
+      "endpointKey": "CA.CA_DAILY_4.4b0fed04c32a38bd4a1e5e39"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_4",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/california/",
@@ -2097,13 +2308,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_DAILY_4.lotteryusa-com",
+      "endpointKey": "CA.CA_DAILY_4.c7c5b243526f7ae5a6a558a5"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_4",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games/daily-4",
@@ -2116,13 +2329,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_DAILY_4.calottery-com",
+      "endpointKey": "CA.CA_DAILY_4.9b9c6e4bdbeddcac9cf83997"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_4",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca/daily4",
@@ -2135,13 +2350,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_DAILY_4.lotterypost-com",
+      "endpointKey": "CA.CA_DAILY_4.6eb825179b2b22ea010f5b8c"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_DAILY_4",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/california/daily-4/",
@@ -2154,9 +2371,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_DAILY_4.lotteryusa-com",
+      "endpointKey": "CA.CA_DAILY_4.30c2ffa87690d522e4294708"
     },
-
     {
       "stateCode": "CA",
       "modeKey": "CA_FANTASY_5",
@@ -2174,7 +2392,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_FANTASY_5.calottery-com",
+      "endpointKey": "CA.CA_FANTASY_5.14df429c01be144aae4df350"
     },
     {
       "stateCode": "CA",
@@ -2193,7 +2413,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_FANTASY_5.lotterypost-com",
+      "endpointKey": "CA.CA_FANTASY_5.c5222d707ced76ea003f0122"
     },
     {
       "stateCode": "CA",
@@ -2212,13 +2434,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_FANTASY_5.lotteryusa-com",
+      "endpointKey": "CA.CA_FANTASY_5.6817c8103603616b77e2d467"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_FANTASY_5",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games",
@@ -2231,13 +2455,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_FANTASY_5.calottery-com",
+      "endpointKey": "CA.CA_FANTASY_5.ba34b22baa06fddff27ccf79"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_FANTASY_5",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca",
@@ -2250,13 +2476,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_FANTASY_5.lotterypost-com",
+      "endpointKey": "CA.CA_FANTASY_5.4b0fed04c32a38bd4a1e5e39"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_FANTASY_5",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/california/",
@@ -2269,13 +2497,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_FANTASY_5.lotteryusa-com",
+      "endpointKey": "CA.CA_FANTASY_5.c7c5b243526f7ae5a6a558a5"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_FANTASY_5",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games/fantasy-5",
@@ -2288,13 +2518,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_FANTASY_5.calottery-com",
+      "endpointKey": "CA.CA_FANTASY_5.41fa400c4820d314132a2049"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_FANTASY_5",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca/fantasy5",
@@ -2307,13 +2539,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_FANTASY_5.lotterypost-com",
+      "endpointKey": "CA.CA_FANTASY_5.a7045dba5da710f09c8921f1"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_FANTASY_5",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/california/fantasy-5/",
@@ -2326,9 +2560,10 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_FANTASY_5.lotteryusa-com",
+      "endpointKey": "CA.CA_FANTASY_5.1bbd01884591799011f40cdb"
     },
-
     {
       "stateCode": "CA",
       "modeKey": "CA_SUPERLOTTO_PLUS",
@@ -2346,7 +2581,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.calottery-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.5d0b18eb7e453a77dfcf4644"
     },
     {
       "stateCode": "CA",
@@ -2365,7 +2602,9 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.lotterypost-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.a188dfd17855c732ee7115c8"
     },
     {
       "stateCode": "CA",
@@ -2384,13 +2623,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.lotteryusa-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.2dfcf31131ec9bed6eba729d"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_SUPERLOTTO_PLUS",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games",
@@ -2403,13 +2644,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.calottery-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.ba34b22baa06fddff27ccf79"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_SUPERLOTTO_PLUS",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca",
@@ -2422,13 +2665,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.lotterypost-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.4b0fed04c32a38bd4a1e5e39"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_SUPERLOTTO_PLUS",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlMetaParser",
       "urlTemplate": "https://www.lotteryusa.com/california/",
@@ -2441,13 +2686,15 @@
       "supportsJackpotAmount": false,
       "supportsCashValue": false,
       "supportsDrawTime": false,
-      "supportsTimeZone": false
+      "supportsTimeZone": false,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.lotteryusa-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.c7c5b243526f7ae5a6a558a5"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_SUPERLOTTO_PLUS",
       "priority": 1,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.calottery.com/en/draw-games/superlotto-plus",
@@ -2460,13 +2707,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.calottery-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.43775e411300e8a9cf1c3207"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_SUPERLOTTO_PLUS",
       "priority": 2,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotterypost.com/results/ca/superlottoplus",
@@ -2479,13 +2728,15 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.lotterypost-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.23a9ef87d04483f5cd0d480a"
     },
     {
       "stateCode": "CA",
       "modeKey": "CA_SUPERLOTTO_PLUS",
       "priority": 3,
-      "enabled": true,
+      "enabled": false,
       "sourceType": "HTML",
       "parserKey": "HtmlPrizeParser",
       "urlTemplate": "https://www.lotteryusa.com/california/super-lotto-plus/",
@@ -2498,8 +2749,1206 @@
       "supportsJackpotAmount": true,
       "supportsCashValue": true,
       "supportsDrawTime": true,
-      "supportsTimeZone": true
+      "supportsTimeZone": true,
+      "sourceKey": "CA.CA_SUPERLOTTO_PLUS.lotteryusa-com",
+      "endpointKey": "CA.CA_SUPERLOTTO_PLUS.1a03f4ad23ade2882f799a1e"
+    },
+    {
+      "supportsGameList": true,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": null,
+      "priority": 1,
+      "enabled": true,
+      "sourceType": "HTML",
+      "parserKey": "TEXAS_OFFICIAL_GAME_LIST_HTML",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/",
+      "sourceKey": "TX.CATALOG.OFFICIAL",
+      "endpointKey": "TX.CATALOG.OFFICIAL.HTML"
+    },
+    {
+      "supportsGameList": true,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": null,
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_CATALOG_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.CATALOG.LOTTERYUSA",
+      "endpointKey": "TX.CATALOG.LOTTERYUSA.HTML"
+    },
+    {
+      "supportsGameList": true,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": null,
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_CATALOG_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.CATALOG.LOTTERYPOST",
+      "endpointKey": "TX.CATALOG.LOTTERYPOST.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_DRAW_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Lotto_Texas/index.html",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.OFFICIAL",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.OFFICIAL.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_INFO_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Lotto_Texas/index.html",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.OFFICIAL",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.OFFICIAL.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": true,
+      "supportsCashValue": true,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_TIMING_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Lotto_Texas/index.html",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.OFFICIAL",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.OFFICIAL.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_DRAW_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.LOTTERYUSA",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.LOTTERYUSA.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_INFO_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.LOTTERYUSA",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.LOTTERYUSA.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": true,
+      "supportsCashValue": true,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_TIMING_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.LOTTERYUSA",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.LOTTERYUSA.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_DRAW_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.LOTTERYPOST",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.LOTTERYPOST.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_INFO_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.LOTTERYPOST",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.LOTTERYPOST.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": true,
+      "supportsCashValue": true,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_LOTTO_TEXAS",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_TIMING_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_LOTTO_TEXAS.LOTTERYPOST",
+      "endpointKey": "TX.TX_LOTTO_TEXAS.LOTTERYPOST.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_DRAW_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Texas_Two_Step/index.html",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.OFFICIAL",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.OFFICIAL.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_INFO_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Texas_Two_Step/index.html",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.OFFICIAL",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.OFFICIAL.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": true,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_TIMING_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Texas_Two_Step/index.html",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.OFFICIAL",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.OFFICIAL.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_DRAW_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYUSA",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYUSA.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_INFO_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYUSA",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYUSA.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": true,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_TIMING_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYUSA",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYUSA.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_DRAW_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYPOST",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYPOST.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_INFO_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYPOST",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYPOST.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": true,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_TEXAS_TWO_STEP",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_TIMING_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYPOST",
+      "endpointKey": "TX.TX_TEXAS_TWO_STEP.LOTTERYPOST.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_DRAW_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Cash_Five/index.html",
+      "sourceKey": "TX.TX_CASH_FIVE.OFFICIAL",
+      "endpointKey": "TX.TX_CASH_FIVE.OFFICIAL.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_INFO_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Cash_Five/index.html",
+      "sourceKey": "TX.TX_CASH_FIVE.OFFICIAL",
+      "endpointKey": "TX.TX_CASH_FIVE.OFFICIAL.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_TIMING_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Cash_Five/index.html",
+      "sourceKey": "TX.TX_CASH_FIVE.OFFICIAL",
+      "endpointKey": "TX.TX_CASH_FIVE.OFFICIAL.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_DRAW_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_CASH_FIVE.LOTTERYUSA",
+      "endpointKey": "TX.TX_CASH_FIVE.LOTTERYUSA.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_INFO_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_CASH_FIVE.LOTTERYUSA",
+      "endpointKey": "TX.TX_CASH_FIVE.LOTTERYUSA.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_TIMING_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_CASH_FIVE.LOTTERYUSA",
+      "endpointKey": "TX.TX_CASH_FIVE.LOTTERYUSA.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_DRAW_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_CASH_FIVE.LOTTERYPOST",
+      "endpointKey": "TX.TX_CASH_FIVE.LOTTERYPOST.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_INFO_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_CASH_FIVE.LOTTERYPOST",
+      "endpointKey": "TX.TX_CASH_FIVE.LOTTERYPOST.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_CASH_FIVE",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_TIMING_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_CASH_FIVE.LOTTERYPOST",
+      "endpointKey": "TX.TX_CASH_FIVE.LOTTERYPOST.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_DRAW_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/All_or_Nothing/index.html",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.OFFICIAL",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.OFFICIAL.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_INFO_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/All_or_Nothing/index.html",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.OFFICIAL",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.OFFICIAL.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_TIMING_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/All_or_Nothing/index.html",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.OFFICIAL",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.OFFICIAL.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_DRAW_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.LOTTERYUSA",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.LOTTERYUSA.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_INFO_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.LOTTERYUSA",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.LOTTERYUSA.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_TIMING_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.LOTTERYUSA",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.LOTTERYUSA.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_DRAW_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.LOTTERYPOST",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.LOTTERYPOST.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_INFO_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.LOTTERYPOST",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.LOTTERYPOST.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_ALL_OR_NOTHING",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_TIMING_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_ALL_OR_NOTHING.LOTTERYPOST",
+      "endpointKey": "TX.TX_ALL_OR_NOTHING.LOTTERYPOST.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_DRAW_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Pick_3/index.html",
+      "sourceKey": "TX.TX_PICK_3.OFFICIAL",
+      "endpointKey": "TX.TX_PICK_3.OFFICIAL.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_INFO_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Pick_3/index.html",
+      "sourceKey": "TX.TX_PICK_3.OFFICIAL",
+      "endpointKey": "TX.TX_PICK_3.OFFICIAL.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_TIMING_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Pick_3/index.html",
+      "sourceKey": "TX.TX_PICK_3.OFFICIAL",
+      "endpointKey": "TX.TX_PICK_3.OFFICIAL.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_DRAW_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_PICK_3.LOTTERYUSA",
+      "endpointKey": "TX.TX_PICK_3.LOTTERYUSA.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_INFO_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_PICK_3.LOTTERYUSA",
+      "endpointKey": "TX.TX_PICK_3.LOTTERYUSA.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_TIMING_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_PICK_3.LOTTERYUSA",
+      "endpointKey": "TX.TX_PICK_3.LOTTERYUSA.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_DRAW_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_PICK_3.LOTTERYPOST",
+      "endpointKey": "TX.TX_PICK_3.LOTTERYPOST.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_INFO_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_PICK_3.LOTTERYPOST",
+      "endpointKey": "TX.TX_PICK_3.LOTTERYPOST.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_PICK_3",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_TIMING_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_PICK_3.LOTTERYPOST",
+      "endpointKey": "TX.TX_PICK_3.LOTTERYPOST.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_DRAW_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Daily_4/index.html",
+      "sourceKey": "TX.TX_DAILY_4.OFFICIAL",
+      "endpointKey": "TX.TX_DAILY_4.OFFICIAL.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_INFO_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Daily_4/index.html",
+      "sourceKey": "TX.TX_DAILY_4.OFFICIAL",
+      "endpointKey": "TX.TX_DAILY_4.OFFICIAL.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 1,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_OFFICIAL_TIMING_PENDING",
+      "urlTemplate": "https://www.texaslottery.com/export/sites/lottery/Games/Daily_4/index.html",
+      "sourceKey": "TX.TX_DAILY_4.OFFICIAL",
+      "endpointKey": "TX.TX_DAILY_4.OFFICIAL.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_DRAW_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_DAILY_4.LOTTERYUSA",
+      "endpointKey": "TX.TX_DAILY_4.LOTTERYUSA.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_INFO_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_DAILY_4.LOTTERYUSA",
+      "endpointKey": "TX.TX_DAILY_4.LOTTERYUSA.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 2,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYUSA_TIMING_PENDING",
+      "urlTemplate": "https://www.lotteryusa.com/texas/",
+      "sourceKey": "TX.TX_DAILY_4.LOTTERYUSA",
+      "endpointKey": "TX.TX_DAILY_4.LOTTERYUSA.TIMING.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": true,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_DRAW_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_DAILY_4.LOTTERYPOST",
+      "endpointKey": "TX.TX_DAILY_4.LOTTERYPOST.DRAW.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": true,
+      "supportsSchedule": true,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": false,
+      "supportsTimeZone": false,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_INFO_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_DAILY_4.LOTTERYPOST",
+      "endpointKey": "TX.TX_DAILY_4.LOTTERYPOST.INFO.HTML"
+    },
+    {
+      "supportsGameList": false,
+      "supportsDrawLatest": false,
+      "supportsDrawByDate": false,
+      "supportsDrawHistory": false,
+      "supportsRules": false,
+      "supportsSchedule": false,
+      "supportsJackpotAmount": false,
+      "supportsCashValue": false,
+      "supportsDrawTime": true,
+      "supportsTimeZone": true,
+      "stateCode": "TX",
+      "modeKey": "TX_DAILY_4",
+      "priority": 3,
+      "enabled": false,
+      "sourceType": "HTML",
+      "parserKey": "TX_LOTTERYPOST_TIMING_PENDING",
+      "urlTemplate": "https://www.lotterypost.com/results/tx",
+      "sourceKey": "TX.TX_DAILY_4.LOTTERYPOST",
+      "endpointKey": "TX.TX_DAILY_4.LOTTERYPOST.TIMING.HTML"
     }
-
   ]
 }

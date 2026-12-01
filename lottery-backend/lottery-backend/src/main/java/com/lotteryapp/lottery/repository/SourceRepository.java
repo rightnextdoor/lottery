@@ -9,19 +9,22 @@ import java.util.Optional;
 import java.util.List;
 
 public interface SourceRepository extends JpaRepository<Source, Long> {
+    Optional<Source> findByEndpointKey(String endpointKey);
+
+    List<Source> findByStateCodeIgnoreCaseAndGameModeIdAndParserKeyAndUrlTemplate(
+            String stateCode, Long gameModeId, String parserKey, String urlTemplate);
+
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select s from Source s where s.id = :id")
+    Optional<Source> findLockedById(@org.springframework.data.repository.query.Param("id") Long id);
     boolean existsByGameModeId(Long gameModeId);
 
-    Optional<Source> findByStateCodeIgnoreCaseAndGameModeIdAndPriority(
-            String stateCode,
-            Long gameModeId,
-            Integer priority
-    );
-
-    // existing fallback query you already have (keep it)
+    @org.springframework.data.jpa.repository.Query("select s from Source s where s.stateCode in :stateCodes "
+            + "and s.gameModeId = :gameModeId and s.enabled = :enabled order by s.priority asc, s.id asc")
     List<Source> findByStateCodeInAndGameModeIdAndEnabledOrderByPriorityAsc(
-            List<String> stateCodes,
-            Long gameModeId,
-            boolean enabled
+            @org.springframework.data.repository.query.Param("stateCodes") List<String> stateCodes,
+            @org.springframework.data.repository.query.Param("gameModeId") Long gameModeId,
+            @org.springframework.data.repository.query.Param("enabled") boolean enabled
     );
 
     // add these to match SourceService calls

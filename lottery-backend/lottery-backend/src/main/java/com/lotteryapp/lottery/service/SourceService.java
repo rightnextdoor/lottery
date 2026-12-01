@@ -22,11 +22,21 @@ import java.util.*;
 public class SourceService {
 
     private final SourceRepository sourceRepository;
+    private final com.lotteryapp.lottery.repository.GameModeRepository gameModeRepository;
+    private final SourceConfigurationValidator configurationValidator;
+    private final com.lotteryapp.lottery.repository.SourceSeedSuppressionRepository suppressionRepository;
 
-    public SourceService(SourceRepository sourceRepository) {
+    public SourceService(SourceRepository sourceRepository,
+            com.lotteryapp.lottery.repository.GameModeRepository gameModeRepository,
+            SourceConfigurationValidator configurationValidator,
+            com.lotteryapp.lottery.repository.SourceSeedSuppressionRepository suppressionRepository) {
+        this.suppressionRepository = suppressionRepository;
+        this.gameModeRepository = gameModeRepository;
+        this.configurationValidator = configurationValidator;
         this.sourceRepository = sourceRepository;
     }
 
+    @Transactional
     public PageResponse<SourceResponse> list(ListSourcesRequest request) {
         if (request == null) request = new ListSourcesRequest();
 
@@ -79,6 +89,8 @@ public class SourceService {
         validateCreate(request);
 
         Source source = Source.builder()
+                .sourceKey(identity(request.getSourceKey(), "source-"))
+                .endpointKey(identity(request.getEndpointKey(), "endpoint-"))
                 .stateCode(normalizeState(request.getStateCode()))
                 .gameModeId(request.getGameModeId())
                 .priority(request.getPriority())
@@ -98,7 +110,8 @@ public class SourceService {
                 .supportsDrawTimeZone(bool(request.getSupportsTimeZone()))
                 .build();
 
-        Source saved = sourceRepository.save(source);
+        validateConfiguration(source);
+        Source saved = sourceRepository.saveAndFlush(source);
 
         return ApiResponse.ok("Source created", toResponse(saved));
     }
@@ -114,6 +127,16 @@ public class SourceService {
 
         Source source = sourceRepository.findById(sourceId)
                 .orElseThrow(() -> new NotFoundException("Source not found"));
+
+        if (request.getSourceKey() != null) source.setSourceKey(identity(request.getSourceKey(), "source-"));
+        if (request.getEndpointKey() != null) {
+            String key = identity(request.getEndpointKey(), "endpoint-");
+            if (source.getEndpointKey() != null && !source.getEndpointKey().equals(key)) {
+                throw new BadRequestException("endpointKey is stable and cannot be changed; edit the URL or priority instead");
+            }
+            source.setEndpointKey(key);
+        }
+        source.setUserModified(true);
 
         // Patch fields (only apply non-null)
         if (trimToNull(request.getStateCode()) != null) {
@@ -151,7 +174,8 @@ public class SourceService {
         if (request.getSupportsDrawTime() != null) source.setSupportsDrawTime(request.getSupportsDrawTime());
         if (request.getSupportsTimeZone() != null) source.setSupportsDrawTimeZone(request.getSupportsTimeZone());
 
-        Source saved = sourceRepository.save(source);
+        validateConfiguration(source);
+        Source saved = sourceRepository.saveAndFlush(source);
 
         return ApiResponse.ok("Source updated", toResponse(saved));
     }
@@ -163,14 +187,63 @@ public class SourceService {
         }
 
         Long id = request.getSourceId();
-        if (!sourceRepository.existsById(id)) {
-            throw new NotFoundException("Source not found");
+        Source source = sourceRepository.findById(id)
+                .orElseThrow(() -> new NotFoundException("Source not found"));
+        if (source.getEndpointKey() != null) {
+            suppressionRepository.save(new com.lotteryapp.lottery.domain.source.SourceSeedSuppression(source.getEndpointKey()));
         }
-
-        sourceRepository.deleteById(id);
+        sourceRepository.delete(source);
         return ApiResponse.ok("Source deleted", null);
     }
 
+
+    @Transactional
+    public ApiResponse<SourceResponse> createFromSeed(CreateSourceRequest request) {
+        ApiResponse<SourceResponse> result = create(request);
+        Source source = sourceRepository.findById(result.getData().getId()).orElseThrow();
+        source.setUserModified(false);
+        return ApiResponse.ok("Seed source created", toResponse(source));
+    }
+
+    @Transactional
+    public ApiResponse<SourceResponse> updateFromSeed(Long sourceId, UpdateSourceRequest request) {
+        Source source = sourceRepository.findById(sourceId)
+                .orElseThrow(() -> new NotFoundException("Source not found"));
+        if (source.isUserModified()) return ApiResponse.ok("User source settings retained", toResponse(source));
+        update(sourceId, request);
+        source.setUserModified(false);
+        return ApiResponse.ok("Seed source updated", toResponse(source));
+    }
+
+    private String identity(String value, String prefix) {
+        if (value == null) return prefix + UUID.randomUUID();
+        String key = value.trim();
+        if (key.isEmpty() || key.length() > 120 || !key.matches("[A-Za-z0-9_.:-]+")) {
+            throw new BadRequestException("Source and endpoint keys must use 1-120 letters, digits, dots, underscores, colons or hyphens");
+        }
+        return key;
+    }
+
+    private void validateConfiguration(Source source) {
+        if (source.getSourceKey() == null) source.setSourceKey(identity(null, "source-"));
+        if (source.getEndpointKey() == null) source.setEndpointKey(identity(null, "endpoint-"));
+        if (source.getGameModeId() == null) {
+            if (!source.isSupportsGameList() || source.isDrawLatest() || source.isDrawByDate()
+                    || source.isDrawHistory() || source.isSupportsRules() || source.isSupportsSchedule()
+                    || source.isSupportsJackpotAmount() || source.isSupportsCashValue()
+                    || source.isSupportsDrawTime() || source.isSupportsDrawTimeZone()) {
+                throw new BadRequestException("A source without gameModeId must be catalog-only");
+            }
+        } else if (!gameModeRepository.existsById(source.getGameModeId())) {
+            throw new BadRequestException("Referenced gameModeId does not exist");
+        }
+        sourceRepository.findByEndpointKey(source.getEndpointKey()).ifPresent(existing -> {
+            if (!Objects.equals(existing.getId(), source.getId())) {
+                throw new BadRequestException("endpointKey already exists");
+            }
+        });
+        configurationValidator.validate(source);
+    }
 
     private Page<Source> findPage(String stateCode, Long gameModeId, Boolean enabled, Pageable pageable) {
         if (stateCode != null && gameModeId != null && enabled != null) {
@@ -201,6 +274,11 @@ public class SourceService {
     private SourceResponse toResponse(Source s) {
         return SourceResponse.builder()
                 .id(s.getId())
+                .sourceKey(s.getSourceKey()).endpointKey(s.getEndpointKey()).userModified(s.isUserModified())
+                .capabilityHealth(s.getCapabilityHealth().stream().map(h ->
+                        new com.lotteryapp.lottery.dto.source.response.SourceCapabilityHealthResponse(
+                                h.getCapability(), h.getConsecutiveFailures(), h.isNeedsAttention(),
+                                h.getLastAttemptAt(), h.getLastSuccessAt(), h.getLastFailureReason())).toList())
                 .stateCode(s.getStateCode())
                 .gameModeId(s.getGameModeId())
                 .priority(s.getPriority())
@@ -226,7 +304,7 @@ public class SourceService {
 
     private void validateCreate(CreateSourceRequest r) {
         requireText(r.getStateCode(), "stateCode");
-        if (r.getGameModeId() == null) throw new BadRequestException("gameModeId is required");
+
         if (r.getPriority() < 0) throw new BadRequestException("priority must be >= 0");
         if (r.getEnabled() == null) throw new BadRequestException("enabled is required");
         if (r.getSourceType() == null) throw new BadRequestException("sourceType is required");
@@ -254,7 +332,9 @@ public class SourceService {
 
         URI uri;
         try {
-            uri = URI.create(t);
+            uri = URI.create(t.replace("{date}", "2000-01-01")
+                    .replace("{startDate}", "2000-01-01").replace("{endDate}", "2000-01-02")
+                    .replace("{limit}", "100").replace("{offset}", "0").replace("{page}", "1"));
         } catch (Exception e) {
             throw new BadRequestException("urlTemplate is not a valid URI");
         }
