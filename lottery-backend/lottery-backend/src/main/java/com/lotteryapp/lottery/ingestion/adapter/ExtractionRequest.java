@@ -9,13 +9,18 @@ import java.util.List;
 
 public record ExtractionRequest(Long gameModeId, String modeKey, String displayName, String stateCode,
         SourceCapability capability, LocalDate start, LocalDate end, RulesDefinition rules,
-        List<DrawTimeSlotDto> slots, boolean multiState, String requestedSlot, List<DrawIdentity> expectedDraws) {
+        List<DrawTimeSlotDto> slots, boolean multiState, String requestedSlot, List<DrawIdentity> expectedDraws,
+        boolean includeOptionalDrawMetadata) {
     public ExtractionRequest {
         if (expectedDraws != null) expectedDraws = List.copyOf(expectedDraws);
     }
     public boolean isDrawResult() {
         return capability == SourceCapability.DRAW_LATEST || capability == SourceCapability.DRAW_BY_DATE
                 || capability == SourceCapability.DRAW_HISTORY;
+    }
+
+    public boolean requiresPublicationEvidence() {
+        return !includeOptionalDrawMetadata && (capability == SourceCapability.JACKPOT_AMOUNT || capability == SourceCapability.CASH_VALUE);
     }
 
     public boolean contains(LocalDate date) {

@@ -14,10 +14,28 @@ public class DrawController {
 
     private final DrawService drawService;
     private final com.lotteryapp.lottery.service.HistoryImportService historyImports;
+    private final com.lotteryapp.lottery.service.SynchronizationService synchronization;
 
-    public DrawController(DrawService drawService, com.lotteryapp.lottery.service.HistoryImportService historyImports) {
+    public DrawController(DrawService drawService, com.lotteryapp.lottery.service.HistoryImportService historyImports,
+            com.lotteryapp.lottery.service.SynchronizationService synchronization) {
         this.drawService = drawService;
         this.historyImports = historyImports;
+        this.synchronization = synchronization;
+    }
+
+    @PostMapping("/sync/status")
+    public ApiResponse<java.util.List<SynchronizationResponse>> synchronizationStatus(@Valid @RequestBody HistoryImportRequest request) {
+        return ApiResponse.ok("Synchronization status loaded", synchronization.status(request.gameModeId()));
+    }
+
+    @PostMapping("/sync/check")
+    public ApiResponse<java.util.List<SynchronizationResponse>> checkUpdates(@Valid @RequestBody HistoryImportRequest request) {
+        return ApiResponse.ok("Update check requested", synchronization.checkNow(request.gameModeId()));
+    }
+
+    @PostMapping("/recheck")
+    public ApiResponse<SynchronizationResponse> recheck(@Valid @RequestBody RecheckOfficialDataRequest request) {
+        return ApiResponse.ok("Official recheck status loaded", synchronization.recheck(request));
     }
 
     @PostMapping("/import-status")

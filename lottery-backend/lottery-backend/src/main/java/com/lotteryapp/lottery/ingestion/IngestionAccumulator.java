@@ -61,7 +61,22 @@ final class IngestionAccumulator {
             if (result.getCatalog().getDiscontinuedGameKeys() != null)
                 discontinuedGameKeys.addAll(result.getCatalog().getDiscontinuedGameKeys());
         }
-        result.getMetadata().forEach((key, value) -> { if (value != null) { metadata.putIfAbsent(key, value); fieldSources.putIfAbsent(key, sourceId); } });
+        String amount = request.capability() == SourceCapability.JACKPOT_AMOUNT ? "jackpotAmount"
+                : request.capability() == SourceCapability.CASH_VALUE ? "cashValue" : null;
+        if (amount != null && result.getMetadata().get(amount) != null
+                && (!metadata.containsKey(amount) || request.requiresPublicationEvidence()
+                && publishedAfterRequestedDraw(result.getMetadata().get("nextDrawDate"))
+                && !publishedAfterRequestedDraw(metadata.get("nextDrawDate")))) {
+            metadata.put(amount, result.getMetadata().get(amount)); fieldSources.put(amount, sourceId);
+            metadata.remove("nextDrawDate"); fieldSources.remove("nextDrawDate");
+            if (result.getMetadata().get("nextDrawDate") != null) {
+                metadata.put("nextDrawDate", result.getMetadata().get("nextDrawDate")); fieldSources.put("nextDrawDate", sourceId);
+            }
+        }
+        result.getMetadata().forEach((key, value) -> {
+            if (amount != null && (key.equals(amount) || key.equals("nextDrawDate"))) return;
+            if (value != null) { metadata.putIfAbsent(key, value); fieldSources.putIfAbsent(key, sourceId); }
+        });
     }
 
     private void merge(Object target, Object incoming, Long sourceId) {
@@ -115,7 +130,15 @@ final class IngestionAccumulator {
         if (capability == SourceCapability.SCHEDULE) return schedule.getDrawTimeSlots() != null && !schedule.getDrawTimeSlots().isEmpty()
                 || schedule.getDrawDays() != null && !schedule.getDrawDays().isEmpty()
                         && schedule.getDrawTimeLocal() != null && schedule.getDrawTimeZoneId() != null;
-        if (!request.isDrawResult()) return metadata.containsKey(switch (capability) {
+        if (!request.includeOptionalDrawMetadata() && (capability == SourceCapability.DRAW_TIME || capability == SourceCapability.TIME_ZONE)) {
+            boolean time = metadata.containsKey("drawTimeLocal") || request.slots().stream()
+                    .anyMatch(slot -> (request.requestedSlot() == null || request.requestedSlot().equals(slot.slotKey())) && slot.drawTimeLocal() != null);
+            boolean zone = metadata.containsKey("drawTimeZoneId") || request.slots().stream()
+                    .anyMatch(slot -> (request.requestedSlot() == null || request.requestedSlot().equals(slot.slotKey())) && slot.drawTimeZoneId() != null);
+            if (!time || !zone) return false;
+        }
+        if (!request.isDrawResult()) return (!request.requiresPublicationEvidence()
+                || publishedAfterRequestedDraw(metadata.get("nextDrawDate"))) && metadata.containsKey(switch (capability) {
             case JACKPOT_AMOUNT -> "jackpotAmount"; case CASH_VALUE -> "cashValue";
             case DRAW_TIME -> "drawTimeLocal"; case TIME_ZONE -> "drawTimeZoneId"; default -> "";
         });
@@ -147,6 +170,11 @@ final class IngestionAccumulator {
         return !completedDraws().isEmpty() && completedDraws().stream().allMatch(draw ->
                 draw.getJackpotAmount() != null && draw.getCashValue() != null
                         && draw.getDrawTimeLocal() != null && draw.getDrawTimeZoneId() != null);
+    }
+    private boolean publishedAfterRequestedDraw(Object date) {
+        if (date == null || request.end() == null) return false;
+        try { return LocalDate.parse(date.toString()).isAfter(request.end()); }
+        catch (DateTimeException invalid) { return false; }
     }
     boolean drawAmountsComplete() {
         return !completedDraws().isEmpty() && completedDraws().stream().allMatch(draw ->

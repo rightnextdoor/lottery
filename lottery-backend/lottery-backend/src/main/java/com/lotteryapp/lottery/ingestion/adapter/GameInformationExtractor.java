@@ -77,6 +77,8 @@ public final class GameInformationExtractor {
     }
 
     public static void metadata(String text, ExtractionResult result) {
+        Matcher next = Pattern.compile("(?i)next\\s+draw(?:ing)?(?:\\s+date)?\\s*:?\\s*(.{0,90})").matcher(text);
+        if (next.find()) put(result, "nextDrawDate", ExtractedValues.date(next.group(1)));
         Matcher jackpot = Pattern.compile("(?i)(?:estimated|est\\.)?\\s*(?:annuitized\\s+)?jackpot[^$]{0,65}(\\$[\\d,.]+\\s*(?:million|billion|[mb])?)").matcher(text);
         if (jackpot.find()) put(result, "jackpotAmount", ExtractedValues.money(jackpot.group(1)));
         Matcher cash = Pattern.compile("(?i)cash\\s+(?:value|option)[^$]{0,40}(\\$[\\d,.]+\\s*(?:million|billion|[mb])?)").matcher(text);

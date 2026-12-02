@@ -142,7 +142,10 @@ public class IngestionService {
     }
 
     public IngestionResult retrieve(Long id, String state, SourceCapability capability, LocalDate start, LocalDate end) {
-        Batch batch = run(id, state, capability, start, end, null);
+        return retrieve(id, state, capability, start, end, null);
+    }
+    public IngestionResult retrieve(Long id, String state, SourceCapability capability, LocalDate start, LocalDate end, String slot) {
+        Batch batch = run(id, state, capability, start, end, null, slot, false);
         Map<String, Object> metadata = new LinkedHashMap<>(batch.data.metadata()); metadata.put("ingestion", summary(batch));
         return new IngestionResult(batch.request, batch.data.completedDraws(), List.copyOf(batch.unresolved),
                 capability == SourceCapability.RULES ? batch.data.rules() : null,
@@ -158,12 +161,17 @@ public class IngestionService {
         return run(id, state, capability, start, end, issueLog, null);
     }
     private Batch run(Long id, String state, SourceCapability capability, LocalDate start, LocalDate end, IngestionIssueLog issueLog, String slot) {
+        return run(id, state, capability, start, end, issueLog, slot, true);
+    }
+    private Batch run(Long id, String state, SourceCapability capability, LocalDate start, LocalDate end,
+            IngestionIssueLog issueLog, String slot, boolean includeOptionalMetadata) {
         ExtractionRequest base = contexts.request(id, state, capability, start, end);
         String selectedSlot = slot == null || slot.isBlank() ? null : slot.trim().toUpperCase(Locale.ROOT);
         if (selectedSlot != null && base.slots().stream().noneMatch(value -> value.slotKey().equals(selectedSlot)))
             throw new BadRequestException("Unknown draw time slot: " + selectedSlot);
-        ExtractionRequest request = selectedSlot == null ? base : new ExtractionRequest(base.gameModeId(), base.modeKey(), base.displayName(),
-                base.stateCode(), base.capability(), base.start(), base.end(), base.rules(), base.slots(), base.multiState(), selectedSlot, base.expectedDraws());
+        ExtractionRequest request = new ExtractionRequest(base.gameModeId(), base.modeKey(), base.displayName(),
+                base.stateCode(), base.capability(), base.start(), base.end(), base.rules(), base.slots(), base.multiState(),
+                selectedSlot, base.expectedDraws(), includeOptionalMetadata);
         List<Source> selected = sources.findAll().stream().filter(Source::isEnabled)
                 .filter(source -> id == null ? source.getStateCode().equalsIgnoreCase(request.stateCode())
                         : Objects.equals(source.getGameModeId(), id) && (request.multiState()
@@ -228,7 +236,7 @@ public class IngestionService {
                 IngestionAccumulator endpointData = new IngestionAccumulator(request, validator);
                 for (IngestedDraw draw : valid) endpointData.add(draw, result.getIssues());
                 endpointData.add(result, source.getId());
-                boolean endpointComplete = endpointData.complete() && (capability != SourceCapability.DRAW_BY_DATE
+                boolean endpointComplete = endpointData.complete() && (capability != SourceCapability.DRAW_BY_DATE || !request.includeOptionalDrawMetadata()
                         || endpointData.drawMetadataComplete());
                 var outcome = usable ? (endpointComplete ? EndpointReport.Outcome.COMPLETE : EndpointReport.Outcome.PARTIAL)
                         : result.getIssues().isEmpty() ? EndpointReport.Outcome.NO_APPLICABLE_DATA : EndpointReport.Outcome.FAILED;
@@ -239,7 +247,7 @@ public class IngestionService {
                         fragments.size() + (int) valid.stream().filter(draw -> !validator.complete(draw, request)).count(), result.isSourceExhausted(),
                         List.copyOf(result.getIssues()), Instant.now());
                 record(report, issueLog, request, usable, outcome == EndpointReport.Outcome.FAILED); reports.add(report);
-                if (data.complete() && (capability != SourceCapability.DRAW_BY_DATE || data.drawAmountsComplete())) break;
+                if (data.complete() && (capability != SourceCapability.DRAW_BY_DATE || !request.includeOptionalDrawMetadata() || data.drawAmountsComplete())) break;
             } catch (Exception exception) {
                 EndpointReport report = new EndpointReport(source.getId(), source.getSourceKey(), source.getEndpointKey(), url,
                         source.getSourceType(), source.getPriority(), capability, EndpointReport.Outcome.FAILED, stage, 0, 0, false, List.of(message(exception)), Instant.now());
@@ -270,7 +278,10 @@ public class IngestionService {
                 case JACKPOT_AMOUNT -> "jackpotAmount"; case CASH_VALUE -> "cashValue";
                 case DRAW_TIME -> "drawTimeLocal"; case TIME_ZONE -> "drawTimeZoneId"; default -> null;
             };
-            if (wanted != null) result.getMetadata().keySet().removeIf(key -> !key.equals(wanted));
+            if (wanted != null) result.getMetadata().keySet().removeIf(key -> !key.equals(wanted)
+                    && !(key.equals("nextDrawDate") && (wanted.equals("jackpotAmount") || wanted.equals("cashValue")))
+                    && !((wanted.equals("drawTimeLocal") || wanted.equals("drawTimeZoneId"))
+                            && (key.equals("drawTimeLocal") || key.equals("drawTimeZoneId"))));
         }
         IngestedRules rules = result.getRules();
         if (rules != null && rules.getFormatStartDate() != null && request.rules() != null && request.rules().formatStartDate() != null
@@ -318,7 +329,7 @@ public class IngestionService {
     }
     private Map<String, Object> summary(Batch batch) {
         Map<String, Object> result = new LinkedHashMap<>();
-        boolean complete = batch.data.complete() && (batch.request.capability() != SourceCapability.DRAW_BY_DATE
+        boolean complete = batch.data.complete() && (batch.request.capability() != SourceCapability.DRAW_BY_DATE || !batch.request.includeOptionalDrawMetadata()
                 || batch.data.drawMetadataComplete());
         result.put("capability", batch.request.capability()); result.put("complete", complete);
         if (batch.request.isDrawResult()) result.put("winningNumbersComplete", batch.data.complete());
@@ -336,7 +347,7 @@ public class IngestionService {
                         ? "PARTIAL" : batch.reports.stream().allMatch(report -> report.outcome() == EndpointReport.Outcome.FAILED)
                                 ? "FAILED" : "NO_APPLICABLE_DATA");
         if (batch.reports.size() < batch.eligible && (!batch.data.complete()
-                || batch.request.capability() == SourceCapability.DRAW_BY_DATE && !batch.data.drawAmountsComplete()))
+                || batch.request.capability() == SourceCapability.DRAW_BY_DATE && batch.request.includeOptionalDrawMetadata() && !batch.data.drawAmountsComplete()))
             result.put("limitReached", true);
         return result;
     }

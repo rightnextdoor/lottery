@@ -22,7 +22,7 @@ public class ExtractionContextFactory {
 
     @Transactional(readOnly = true)
     public ExtractionRequest request(Long id, String state, SourceCapability capability, LocalDate start, LocalDate end) {
-        if (id == null) return new ExtractionRequest(null, "GAME_LIST", null, state, capability, start, end, null, List.of(), "MULTI".equals(state), null, null);
+        if (id == null) return new ExtractionRequest(null, "GAME_LIST", null, state, capability, start, end, null, List.of(), "MULTI".equals(state), null, null, true);
         GameMode mode = games.findById(id).orElseThrow(() -> new NotFoundException("GameMode not found"));
         RulesDefinition rules = mode.getRules() == null ? null : RulesDefinition.from(mode.getRules());
         LocalDate today = LocalDate.now(RuleChangeService.zoneFor(mode));
@@ -35,6 +35,6 @@ public class ExtractionContextFactory {
                 ? "MULTI" : mode.getJurisdiction().getCode();
         return new ExtractionRequest(id, mode.getModeKey(), mode.getDisplayName(), selected.toUpperCase(), capability,
                 start, end, rules, schedules.slots(mode), mode.getScope() == GameScope.MULTI_STATE, null,
-                capability == SourceCapability.DRAW_HISTORY && start != null ? coverage.expected(mode, start, end, null) : null);
+                capability == SourceCapability.DRAW_HISTORY && start != null ? coverage.expected(mode, start, end, null) : null, true);
     }
 }

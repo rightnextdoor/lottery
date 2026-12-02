@@ -112,6 +112,8 @@ public class StructuredDataAdapter implements SourceAdapter {
                     ExtractedValues.time(text(root, "drawTimeLocal", "drawTime")), text(root, "drawTimeZoneId", "timeZoneId")};
             String[] keys = {"jackpotAmount", "cashValue", "drawTimeLocal", "drawTimeZoneId"};
             for (int i = 0; i < keys.length; i++) if (data[i] != null) values.put(keys[i], data[i]);
+            var nextDate = ExtractedValues.date(text(root, "nextDrawDate", "nextDrawingDate"));
+            if (nextDate != null) values.put("nextDrawDate", nextDate);
             return;
         }
         if (request.capability() == SourceCapability.RULES) {

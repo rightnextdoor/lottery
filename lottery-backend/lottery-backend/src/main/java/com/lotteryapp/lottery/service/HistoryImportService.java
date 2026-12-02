@@ -18,6 +18,7 @@ import java.util.*;
 public class HistoryImportService {
     private final GameModeRepository games;
     private final HistoryImportJobRepository jobs;
+    private final SynchronizationJobRepository synchronizationJobs;
     private final SourceRepository sources;
     private final HistoryCoverageService coverage;
     private final DrawScheduleService schedules;
@@ -139,6 +140,7 @@ public class HistoryImportService {
             }
             var missing = coverage.coverage(mode, job.getWorkStart(), job.getRangeEnd(), null).missing();
             String token = UUID.randomUUID().toString();
+            if (!GameDataLease.acquire(mode, token)) return null;
             job.setLeaseToken(token); job.setLeaseUntil(Instant.now().plusSeconds(120)); job.setAttempts(job.getAttempts() + 1);
             job.setLastAttemptAt(Instant.now()); job.setStatus(HistoryImportStatus.IMPORTING); job.setMessage("Importing draw history");
             job.setUpdatedAt(Instant.now());
@@ -151,7 +153,8 @@ public class HistoryImportService {
     public HistoryImportJob lease(GameMode mode, Plan plan) {
         HistoryImportJob job = jobs.findLocked(plan.gameModeId()).orElseThrow(HistoryImportLeaseLostException::new);
         if (!Objects.equals(job.getLeaseToken(), plan.token()) || job.getGeneration() != plan.generation()
-                || job.getFormatVersion() != plan.formatVersion() || !matches(mode, job)) throw new HistoryImportLeaseLostException();
+                || job.getFormatVersion() != plan.formatVersion() || !matches(mode, job)
+                || !Objects.equals(mode.getDataLeaseToken(), plan.token())) throw new HistoryImportLeaseLostException();
         return job;
     }
     private boolean matches(GameMode mode, HistoryImportJob job) {
@@ -161,9 +164,9 @@ public class HistoryImportService {
     }
     public void heartbeat(Plan plan) {
         transaction(tx -> {
-            HistoryImportJob job = jobs.findLocked(plan.gameModeId()).orElse(null);
-            if (job != null && Objects.equals(job.getLeaseToken(), plan.token()) && job.getGeneration() == plan.generation())
-                job.setLeaseUntil(Instant.now().plusSeconds(120));
+            GameMode mode = games.findLockedById(plan.gameModeId()).orElseThrow(HistoryImportLeaseLostException::new);
+            HistoryImportJob job = lease(mode, plan);
+            GameDataLease.renew(mode, plan.token()); job.setLeaseUntil(Instant.now().plusSeconds(120));
             return null;
         });
     }
@@ -184,6 +187,7 @@ public class HistoryImportService {
                     ? Instant.now().plusSeconds(job.getAttempts() == 1 ? 60 : 300) : null);
             job.setCompletedAt(complete ? Instant.now() : null);
             job.setLeaseToken(null); job.setLeaseUntil(null); job.setUpdatedAt(Instant.now());
+            GameDataLease.release(mode, plan.token());
             return null;
         });
     }
@@ -197,11 +201,8 @@ public class HistoryImportService {
                 job.getStatus() == HistoryImportStatus.INCOMPLETE);
     }
     public Map<String, Object> readiness(Long id, LocalDate requestedStart, LocalDate requestedEnd, String selectedSlot, int latestCount) {
-        LocalDate requestedThrough = requestedEnd == null ? transaction(tx -> {
-            GameMode mode = games.findById(id).orElseThrow(() -> new NotFoundException("GameMode not found"));
-            return coverage.latestCompleted(mode);
-        }) : requestedEnd;
-        HistoryImportResponse queued = queue(id, requestedStart, requestedThrough, false);
+        HistoryImportResponse previous = peek(id);
+        HistoryImportResponse queued = queue(id, null, previous == null ? null : previous.endDate(), false);
         return transaction(tx -> {
             GameMode mode = games.findById(id).orElseThrow(() -> new NotFoundException("GameMode not found"));
             if (mode.getRules() == null || mode.getRules().getFormatStartDate() == null)
@@ -218,10 +219,24 @@ public class HistoryImportService {
             var found = coverage.coverage(mode, start, end, slot);
             Map<String, Object> result = new LinkedHashMap<>();
             var job = jobs.findById(id).orElseThrow();
-            result.put("ready", found.ready() && !job.isDerivedStateDirty()); result.put("startDate", start); result.put("endDate", end);
+            var updates = synchronizationJobs.findPublicationStates(id, mode.getFormatVersion(), SynchronizationJob.Kind.PUBLICATION,
+                    org.springframework.data.domain.PageRequest.of(0, 100));
+            boolean dirty = job.isDerivedStateDirty() || synchronizationJobs.existsByGameModeIdAndFormatVersionAndDerivedStateDirtyTrueAndStatusNot(
+                    id, mode.getFormatVersion(), SynchronizationJob.Status.CANCELLED);
+            result.put("ready", found.ready() && !dirty); result.put("drawsReady", found.ready());
+            result.put("statisticsUpdating", dirty);
+            result.put("startDate", start); result.put("endDate", end);
             result.put("expectedDraws", found.expected()); result.put("availableDraws", found.available());
             result.put("missingDrawCount", found.missing().size()); result.put("missingDrawSample", found.sample());
             result.put("import", peek(id));
+            result.put("publicationChecks", updates.stream()
+                    .map(update -> {
+                        Map<String, Object> status = new LinkedHashMap<>();
+                        status.put("drawDate", update.getStartDate()); status.put("drawSlot", update.getDrawSlot());
+                        status.put("capability", update.getCapability()); status.put("status", update.getStatus());
+                        status.put("nextAttemptAt", update.getNextAttemptAt()); status.put("deadline", update.getDeadline());
+                        status.put("message", update.getMessage()); return status;
+                    }).toList());
             return result;
         });
     }

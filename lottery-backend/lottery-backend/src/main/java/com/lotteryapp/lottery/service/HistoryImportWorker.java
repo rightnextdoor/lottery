@@ -41,6 +41,7 @@ public class HistoryImportWorker {
         try {
             // Database work only. Source downloads run on the separate bounded executor.
             for (var game : games.findAll()) {
+                if (GameDataLease.busy(game)) continue;
                 try { imports.queue(game.getId(), null, null, false); }
                 catch (RuntimeException error) { log.warn("History setup for game {}: {}", game.getId(), GameCatalogService.shortError(error)); }
             }

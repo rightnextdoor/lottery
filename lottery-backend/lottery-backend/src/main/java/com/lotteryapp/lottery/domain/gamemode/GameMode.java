@@ -63,6 +63,10 @@ public class GameMode {
     private Set<String> manualFields = new java.util.HashSet<>();
     @Column(columnDefinition = "TEXT")
     private String pendingOfficialInfoJson;
+    private String dataLeaseToken;
+    private java.time.Instant dataLeaseUntil;
+    private java.time.Instant jackpotUpdatedAfterDrawAt;
+    private java.time.Instant cashUpdatedAfterDrawAt;
     @ElementCollection
     @CollectionTable(name = "game_draw_schedule_period", joinColumns = @JoinColumn(name = "game_mode_id"))
     @Builder.Default

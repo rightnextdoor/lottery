@@ -23,6 +23,7 @@ public class ApiExceptionHandler {
             com.lotteryapp.lottery.service.HistoryImportNotReadyException ex) {
         var job = (com.lotteryapp.lottery.dto.draw.response.HistoryImportResponse) ex.getReadiness().get("import");
         boolean pending = job != null && Set.of("WAITING_FOR_IMPORT", "IMPORTING", "RETRY_WAIT").contains(job.status().name());
+        pending |= Boolean.TRUE.equals(ex.getReadiness().get("statisticsUpdating"));
         return ResponseEntity.status(pending ? HttpStatus.ACCEPTED : HttpStatus.CONFLICT).body(
                 com.lotteryapp.lottery.dto.common.ApiResponse.ok(ex.getMessage(), null, null,
                         Map.of("history", ex.getReadiness())));

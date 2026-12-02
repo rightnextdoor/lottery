@@ -27,8 +27,6 @@ import jakarta.transaction.Transactional;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.time.*;
 import java.util.*;
@@ -53,9 +51,9 @@ public class DrawService {
     private final NumberBallLifecycleService numberBallLifecycleService;
     private final HistoryImportService historyImports;
     private final HistoryCoverageService historyCoverage;
+    private final SynchronizationService synchronization;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private static final Logger log = LoggerFactory.getLogger(DrawService.class);
 
 
     public DrawService(
@@ -68,7 +66,7 @@ public class DrawService {
             DrawScheduleService scheduleService,
             RuleChangeService changeService,
             jakarta.persistence.EntityManager entityManager,
-            HistoryImportService historyImports, HistoryCoverageService historyCoverage
+            HistoryImportService historyImports, HistoryCoverageService historyCoverage, SynchronizationService synchronization
     ) {
         this.gameModeRepository = gameModeRepository;
         this.drawResultRepository = drawResultRepository;
@@ -80,6 +78,7 @@ public class DrawService {
         this.changeService = changeService;
         this.entityManager = entityManager;
         this.historyImports = historyImports; this.historyCoverage = historyCoverage;
+        this.synchronization = synchronization;
     }
 
     @Transactional
@@ -169,12 +168,11 @@ public class DrawService {
         String slot = scheduleService.resolveSlot(mode, _drawSlot);
         if (_drawDate != null) {
             DrawResult draw = drawResultRepository.findByGameModeIdAndDrawDateAndDrawSlot(
-                    mode.getId(), _drawDate, slot).orElseGet(() ->
-                    saveOfficialFromIngestion(mode, ingestForSlot(mode, _stateCode, _drawDate, slot)));
-            onDrawActiveForNumberBalls(mode, List.of(draw));
+                    mode.getId(), _drawDate, slot).filter(result -> result.getFormatVersion() == mode.getFormatVersion())
+                    .orElseThrow(() -> new BadRequestException("Draw results are not yet stored; request a publication update",
+                            "DRAW_RESULT_PENDING", Map.of("gameModeId", mode.getId(), "drawDate", _drawDate, "drawSlot", slot)));
             return toDrawResponse(draw);
         }
-        ensureDrawsUpToDate(mode, _stateCode);
         List<DrawResult> draws = storedDraws(mode, slot);
         if (draws.isEmpty()) throw new NotFoundException("No results for the selected time slot");
         return toDrawResponse(draws.get(0));
@@ -238,6 +236,8 @@ public class DrawService {
         boolean manual = isManualRequest(request);
 
         if (!manual) {
+            if (GameDataLease.busy(mode)) throw new BadRequestException("Background ingestion is running for this game; retry after it finishes",
+                    "INGESTION_IN_PROGRESS", Map.of("gameModeId", mode.getId()));
             // Real data mode: ingest date or latest
             IngestedDraw ingested = (request.getDrawDate() == null)
                     ? ingestionService.ingestLatestDrawForSlot(mode.getId(), request.getStateCode(), requestedSlot)
@@ -443,42 +443,6 @@ public class DrawService {
     // ensure up-to-date
     // -----------------------------
 
-    private void ensureDrawsUpToDate(GameMode mode, String stateCode) {
-        DrawScheduleService.ScheduledDraw latest = scheduleService.latestExpected(mode);
-        if (latest == null) return;
-        LocalDate start = drawResultRepository.findTopByGameModeIdOrderByDrawDateDesc(mode.getId())
-                .map(DrawResult::getDrawDate).orElse(latest.drawDate());
-        if (mode.getRules() != null && mode.getRules().getFormatStartDate() != null
-                && start.isBefore(mode.getRules().getFormatStartDate())) {
-            start = mode.getRules().getFormatStartDate();
-        }
-        int attempts = 0;
-        boolean missing = false;
-        List<DrawResult> added = new ArrayList<>();
-        for (DrawScheduleService.ScheduledDraw expected : scheduleService.between(mode, start, latest.drawDate())) {
-            if (!scheduleService.hasOccurred(expected)) continue;
-            if (drawResultRepository.findByGameModeIdAndDrawDateAndDrawSlot(
-                    mode.getId(), expected.drawDate(), expected.drawSlot()).isPresent()) continue;
-            if (++attempts > SAFE_BACKFILL_MAX_DATES) {
-                missing = true;
-                continue;
-            }
-            try {
-                added.add(saveOfficialFromIngestion(mode,
-                        ingestForSlot(mode, stateCode, expected.drawDate(), expected.drawSlot())));
-            } catch (com.lotteryapp.common.exception.IngestionFailureException
-                     | BadRequestException | NotFoundException exception) {
-                missing = true;
-                log.warn("Result pending for game {} date {} slot {}: {}",
-                        mode.getId(), expected.drawDate(), expected.drawSlot(), exception.getMessage());
-            }
-        }
-        if (!added.isEmpty()) onDrawActiveForNumberBalls(mode, added);
-        mode.setStatus(missing ? GameModeStatus.OUT_OF_DATE : GameModeStatus.UP_TO_DATE);
-        mode.setNextDrawDate(computeNextDrawDate(mode));
-        gameModeRepository.save(mode);
-    }
-
     // -----------------------------
     // save / map helpers
     // -----------------------------
@@ -504,6 +468,42 @@ public class DrawService {
         job.setAvailableDraws(state.available()); job.setExpectedDraws(state.expected()); job.setMissingDraws(state.missing().size());
         job.setLeaseUntil(Instant.now().plusSeconds(120)); job.setUpdatedAt(Instant.now());
         return blocked;
+    }
+
+    public void storeSynchronizedDraw(SynchronizationService.Plan plan, IngestedDraw incoming) {
+        GameMode mode = requireMode(plan.gameModeId());
+        var job = synchronization.lease(mode, plan);
+        if (incoming.getDrawDate() == null || incoming.getDrawDate().isBefore(plan.start())
+                || incoming.getDrawDate().isAfter(plan.end())) return;
+        String slot = resolveIngestedSlot(mode, incoming);
+        if (plan.slot() != null && !plan.slot().equals(slot)) return;
+        var existing = drawResultRepository.findByGameModeIdAndDrawDateAndDrawSlot(mode.getId(), incoming.getDrawDate(), slot);
+        if (existing.isPresent() && existing.get().getFormatVersion() != plan.formatVersion()) {
+            job.setFailed(job.getFailed() + 1); return;
+        }
+        if (plan.kind() == com.lotteryapp.lottery.domain.history.SynchronizationJob.Kind.PUBLICATION && existing.isPresent()) return;
+        boolean added = existing.isEmpty();
+        DrawResult saved = saveOfficialFromIngestion(mode, incoming);
+        if (saved.getOrigin() == DrawOrigin.MANUAL && drawConflictRepository.findByDrawResultId(saved.getId()).isPresent())
+            job.setConflicted(job.getConflicted() + 1);
+        else if (added) job.setAdded(job.getAdded() + 1);
+        else if (saved.isActiveValuesChanged()) job.setCorrected(job.getCorrected() + 1);
+        else job.setUnchanged(job.getUnchanged() + 1);
+        if (saved.isActiveValuesChanged()) job.setDerivedStateDirty(true);
+        job.setLeaseUntil(Instant.now().plusSeconds(120)); GameDataLease.renew(mode, plan.token());
+    }
+
+    public void rebuildSynchronizedHistory(SynchronizationService.Plan plan) {
+        GameMode mode = requireMode(plan.gameModeId());
+        var job = synchronization.lease(mode, plan);
+        if (!job.isDerivedStateDirty()) return;
+        var history = drawResultRepository.findByGameModeIdAndDrawDateBetweenOrderByDrawDateAsc(mode.getId(),
+                mode.getRules().getFormatStartDate(), LocalDate.now(RuleChangeService.zoneFor(mode))).stream()
+                .filter(draw -> draw.getFormatVersion() == mode.getFormatVersion()).toList();
+        var balls = numberBallService.getBallsByGameModeId(mode.getId());
+        if (balls.isEmpty()) { numberBallService.initializeForGameMode(mode); balls = numberBallService.getBallsByGameModeId(mode.getId()); }
+        numberBallLifecycleService.recomputeFromStoredHistory(mode, history, balls); numberBallService.saveAll(balls);
+        job.setDerivedStateDirty(false);
     }
 
     public void rebuildImportedHistory(HistoryImportService.Plan plan) {
@@ -578,8 +578,7 @@ public class DrawService {
         draw.setOrigin(DrawOrigin.OFFICIAL);
         if (changed) {
             draw.setActiveValuesChanged(true);
-            draw.getPicks().clear();
-            addPicks(draw, officialW, officialR);
+            replacePicks(draw, officialW, officialR);
         }
 
         DrawResult saved = drawResultRepository.save(draw);
@@ -709,6 +708,27 @@ public class DrawService {
                         .build());
             }
         }
+    }
+
+    private void replacePicks(DrawResult draw, List<Integer> white, List<Integer> red) {
+        Map<String, DrawPick> existing = draw.getPicks().stream().collect(Collectors.toMap(
+                pick -> pick.getPoolType() + ":" + pick.getPosition(), pick -> pick));
+        Set<String> retained = new HashSet<>();
+        for (var pool : com.lotteryapp.lottery.domain.numbers.PoolType.values()) {
+            List<Integer> values = pool == com.lotteryapp.lottery.domain.numbers.PoolType.WHITE ? white : red;
+            for (int index = 0; index < values.size(); index++) {
+                int position = index + 1;
+                String key = pool + ":" + position;
+                retained.add(key);
+                DrawPick pick = existing.get(key);
+                if (pick == null) {
+                    pick = DrawPick.builder().drawResult(draw).poolType(pool).position(position).build();
+                    draw.getPicks().add(pick);
+                }
+                pick.setNumberValue(values.get(index));
+            }
+        }
+        draw.getPicks().removeIf(pick -> !retained.contains(pick.getPoolType() + ":" + pick.getPosition()));
     }
 
     private DrawResponse toDrawResponse(DrawResult draw) {
@@ -1074,13 +1094,6 @@ public class DrawService {
                 .map(DrawTimeSlotDto::slotKey).toList();
         if (matches.size() != 1) throw new BadRequestException("Official result has no unambiguous time slot");
         return matches.get(0);
-    }
-
-    private static String safeMsg(Throwable t) {
-        if (t == null) return "";
-        String msg = t.getMessage();
-        if (msg != null && !msg.isBlank()) return msg;
-        return t.getClass().getSimpleName();
     }
 
     private record SplitNumbers(List<Integer> white, List<Integer> red) {}
