@@ -47,6 +47,18 @@ public class SavedBatch {
     @Builder.Default
     private boolean invalidRulesChanged = false;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean gameRemoved = false;
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean mergeConflict = false;
+    @Column(length = 2000)
+    private String invalidReason;
+    private String drawSlot;
+    @Column(columnDefinition = "TEXT")
+    private String originalRulesJson;
+
     @OneToMany(mappedBy = "savedBatch", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("specNumber ASC, ticketNumber ASC")
     @Builder.Default
@@ -59,6 +71,8 @@ public class SavedBatch {
 
     @Transient
     public BatchStatus getStatus() {
+        if (gameRemoved) return BatchStatus.GAME_REMOVED;
+        if (mergeConflict) return BatchStatus.MERGE_CONFLICT;
         if (invalidRulesChanged) return BatchStatus.INVALID_RULES_CHANGED;
         if (Boolean.TRUE.equals(keepForever)) return BatchStatus.NONE;
 

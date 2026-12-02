@@ -44,6 +44,11 @@ public class Ticket {
     @Column(name = "ticket_number", nullable = false)
     private Integer ticketNumber;
 
+    @Enumerated(EnumType.STRING)
+    private com.lotteryapp.lottery.domain.gamemode.PlayType playType;
+    @Column(columnDefinition = "TEXT")
+    private String originalGenerationChoicesJson;
+
     @Column(name = "exclude_last_draw_numbers", nullable = false)
     @Builder.Default
     private Boolean excludeLastDrawNumbers = false;

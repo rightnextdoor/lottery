@@ -20,6 +20,8 @@ public class IngestedGameList {
     private Map<String, Object> meta;
 
     private List<GameInfo> games;
+    private boolean authoritativeStateCatalog;
+    private java.util.Set<String> discontinuedGameKeys;
 
     @Getter
     @Setter
@@ -29,5 +31,7 @@ public class IngestedGameList {
     public static class GameInfo {
         private String gameKey;
         private String displayName;
+        private com.lotteryapp.lottery.domain.gamemode.GameScope scope;
+        private String officialUrl;
     }
 }

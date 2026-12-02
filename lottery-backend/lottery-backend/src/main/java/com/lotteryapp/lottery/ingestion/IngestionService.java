@@ -328,6 +328,7 @@ public class IngestionService {
         result.put("requestedSlot", batch.request.requestedSlot());
         result.put("eligibleEndpoints", batch.eligible); result.put("attempts", List.copyOf(batch.reports));
         result.put("fieldSources", new LinkedHashMap<>(batch.data.fieldSources()));
+        if (!batch.data.fieldEvidence().isEmpty()) result.put("fieldEvidence", new LinkedHashMap<>(batch.data.fieldEvidence()));
         result.put("unresolvedCount", batch.unresolved.size());
         if (batch.unresolved.size() > Math.max(1, maxUnresolved)) result.put("unresolvedRetentionLimit", Math.max(1, maxUnresolved));
         result.put("outcome", batch.eligible == 0 ? "SOURCE_NOT_CONFIGURED" : complete ? "COMPLETE"

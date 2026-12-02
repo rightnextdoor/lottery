@@ -59,6 +59,7 @@ public class SeedLoaderRunner implements ApplicationRunner {
     private final GameModeRepository gameModeRepository;
     private final SourceRepository sourceRepository;
     private final com.lotteryapp.lottery.repository.SourceSeedSuppressionRepository suppressionRepository;
+    private final com.lotteryapp.lottery.repository.GameSeedSuppressionRepository gameSuppressions;
     private final DrawResultRepository drawResultRepository;
     private final GameModeService gameModeService;
 
@@ -405,6 +406,7 @@ public class SeedLoaderRunner implements ApplicationRunner {
                 }
 
                 // Use service for upsert (service resolves Jurisdiction + enforces scope rules)
+                if (gameSuppressions.existsById(modeKey)) { skipped++; continue; }
                 try {
                     gameModeService.upsertFromSeed(
                             modeKey,

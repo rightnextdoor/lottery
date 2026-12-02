@@ -1014,6 +1014,10 @@ public class DrawService {
     private GameModeResponse toGameModeResponse(GameMode m) {
         return GameModeResponse.builder()
                 .id(m.getId())
+                .ownership(m.getOwnership()).lifecycle(m.getLifecycle()).setupStatus(m.getSetupStatus())
+                .lastInformationCheckAt(m.getLastInformationCheckAt()).informationCheckError(m.getInformationCheckError())
+                .informationCheckDetails(GameInformationCheckState.details(m))
+                .pendingOfficialInfoJson(m.getPendingOfficialInfoJson())
                 .modeKey(m.getModeKey())
                 .displayName(m.getDisplayName())
                 .scope(m.getScope())

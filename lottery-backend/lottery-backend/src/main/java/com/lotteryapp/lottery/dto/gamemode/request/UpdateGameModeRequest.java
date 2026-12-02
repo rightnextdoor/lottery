@@ -29,4 +29,6 @@ public class UpdateGameModeRequest {
     @Valid
     private List<DrawTimeSlotDto> drawTimeSlots;
     private Set<String> availableStateCodes;
+    private com.lotteryapp.lottery.domain.gamemode.GameScope scope;
+    private String jurisdictionCode;
 }

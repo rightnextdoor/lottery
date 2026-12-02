@@ -20,12 +20,12 @@ public interface GameModeRepository extends JpaRepository<GameMode, Long> {
 
     boolean existsByModeKeyIgnoreCase(String modeKey);
     Optional<GameMode> findByModeKeyIgnoreCase(String modeKey);
+    Optional<GameMode> findByOfficialIdentity(String officialIdentity);
 
     @Query("""
         select gm
         from GameMode gm left join gm.jurisdiction jurisdiction
-        where (gm.scope = com.lotteryapp.lottery.domain.gamemode.GameScope.MULTI_STATE
-               and (gm.availableStateCodes is empty or upper(:stateCode) member of gm.availableStateCodes))
+        where (gm.scope = com.lotteryapp.lottery.domain.gamemode.GameScope.MULTI_STATE)
            or (gm.scope = com.lotteryapp.lottery.domain.gamemode.GameScope.STATE_ONLY
                and upper(jurisdiction.code) = upper(:stateCode))
         order by gm.displayName asc
@@ -38,8 +38,7 @@ public interface GameModeRepository extends JpaRepository<GameMode, Long> {
         where (:scope is null or gm.scope = :scope)
           and (
                :stateCode is null
-               or (gm.scope = com.lotteryapp.lottery.domain.gamemode.GameScope.MULTI_STATE
-                   and (gm.availableStateCodes is empty or upper(:stateCode) member of gm.availableStateCodes))
+               or (gm.scope = com.lotteryapp.lottery.domain.gamemode.GameScope.MULTI_STATE)
                or (gm.scope = com.lotteryapp.lottery.domain.gamemode.GameScope.STATE_ONLY
                    and upper(jurisdiction.code) = upper(:stateCode))
           )

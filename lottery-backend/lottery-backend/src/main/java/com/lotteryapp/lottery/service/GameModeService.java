@@ -33,15 +33,25 @@ public class GameModeService {
     private final DrawScheduleService scheduleService;
     private final RuleChangeService changeService;
     private final com.lotteryapp.lottery.ingestion.IngestionService ingestionService;
+    private final GameCatalogService catalogs;
+    private final GameMergeService merges;
+    private final GameRecordCleanupService cleanup;
+    private final org.springframework.context.ApplicationEventPublisher events;
+    private final org.springframework.transaction.PlatformTransactionManager transactions;
 
     public GameModeService(GameModeRepository gameModeRepository, JurisdictionRepository jurisdictionRepository,
             DrawScheduleService scheduleService, RuleChangeService changeService,
-            com.lotteryapp.lottery.ingestion.IngestionService ingestionService) {
+            com.lotteryapp.lottery.ingestion.IngestionService ingestionService, GameCatalogService catalogs,
+            GameMergeService merges, GameRecordCleanupService cleanup,
+            org.springframework.context.ApplicationEventPublisher events,
+            org.springframework.transaction.PlatformTransactionManager transactions) {
         this.gameModeRepository = gameModeRepository;
         this.jurisdictionRepository = jurisdictionRepository;
         this.scheduleService = scheduleService;
         this.changeService = changeService;
         this.ingestionService = ingestionService;
+        this.catalogs = catalogs; this.merges = merges; this.cleanup = cleanup; this.events = events;
+        this.transactions = transactions;
     }
 
     @Transactional
@@ -51,6 +61,23 @@ public class GameModeService {
         String displayName = trimToNull(request.getDisplayName());
         if (displayName == null) throw new BadRequestException("displayName is required");
         if (request.getScope() == null) throw new BadRequestException("scope is required");
+
+        List<GameMode> suggestions = gameModeRepository.findAll().stream()
+                .filter(mode -> mode.getOwnership() == GameOwnership.OFFICIAL && mode.getLifecycle() == GameLifecycle.ACTIVE)
+                .filter(mode -> mode.getScope() == GameScope.MULTI_STATE || mode.getJurisdiction().getCode()
+                        .equalsIgnoreCase(Objects.toString(request.getJurisdictionCode(), "")))
+                .filter(mode -> similar(displayName, mode.getDisplayName())).limit(5).toList();
+        if (Boolean.TRUE.equals(request.getAcceptOfficialMatch())) {
+            if (request.getOfficialGameId() == null) throw new BadRequestException("officialGameId is required when accepting a match");
+            GameMode official = gameModeRepository.findById(request.getOfficialGameId())
+                    .orElseThrow(() -> new NotFoundException("Official game not found"));
+            if (official.getOwnership() != GameOwnership.OFFICIAL) throw new BadRequestException("Selected game is not official");
+            official.requireAvailable();
+            return ApiResponse.ok("Existing official game selected", toResponse(official));
+        }
+        if (!Boolean.TRUE.equals(request.getKeepManual()) && !suggestions.isEmpty())
+            return ApiResponse.ok("Choose an official match or keep this as a manual game", null, null,
+                    Map.of("matchDecisionRequired", true, "suggestions", suggestions.stream().map(this::toResponse).toList()));
 
         if (request.getDrawDays() == null || request.getDrawDays().isEmpty()) {
             throw new BadRequestException("drawDays is required");
@@ -68,28 +95,59 @@ public class GameModeService {
                 .jurisdiction(jurisdiction)
                 .drawDays(EnumSet.copyOf(request.getDrawDays()))
                 .status(GameModeStatus.UP_TO_DATE)
+                .ownership(GameOwnership.MANUAL).setupStatus("MANUAL_SETUP_REQUIRED")
                 .build();
 
         scheduleService.configure(gm, request.getDrawTimeSlots(), request.getDrawTimeLocal(), request.getDrawTimeZoneId());
         applyAvailability(gm, request.getAvailableStateCodes());
+        gm.getManualFields().addAll(Set.of("displayName", "schedule"));
         GameMode saved = gameModeRepository.save(gm);
         return ApiResponse.ok("GameMode created", toResponse(saved));
     }
 
     @Transactional
     public ApiResponse<GameModeResponse> update(UpdateGameModeRequest request) {
+        return applyUpdate(request, true);
+    }
+
+    private ApiResponse<GameModeResponse> applyUpdate(UpdateGameModeRequest request, boolean manual) {
         if (request == null) throw new BadRequestException("Request body is required");
         if (request.getId() == null) throw new BadRequestException("id is required");
 
         GameMode gm = changeService.activateDueForGame(request.getId());
+        gm.requireAvailable();
+        if (manual) gm.setInformationRetryAfter(null);
         Map<String, Object> before = scheduleSnapshot(gm);
 
         if (request.getDisplayName() != null) {
+            if (manual) gm.getManualFields().add("displayName");
             String displayName = trimToNull(request.getDisplayName());
             if (displayName == null) throw new BadRequestException("displayName cannot be blank");
             gm.setDisplayName(displayName);
         }
 
+        if (request.getScope() != null || request.getJurisdictionCode() != null) {
+            GameScope scope = request.getScope() == null ? gm.getScope() : request.getScope();
+            Jurisdiction jurisdiction = resolveJurisdictionForCreate(scope,
+                    scope == GameScope.MULTI_STATE ? null : request.getJurisdictionCode() == null && gm.getJurisdiction() != null
+                            ? gm.getJurisdiction().getCode() : request.getJurisdictionCode());
+            gm.setScope(scope); gm.setJurisdiction(jurisdiction); gm.getManualFields().add("scope");
+            if (scope == GameScope.STATE_ONLY) {
+                gm.getAvailableStateCodes().clear(); gm.getAvailableStateCodes().add(jurisdiction.getCode());
+            }
+            if (gm.getOwnership() == GameOwnership.OFFICIAL) {
+                String catalog = scope == GameScope.MULTI_STATE ? "MULTI" : jurisdiction.getCode();
+                String identity = catalog + "." + GameIdentity.canonical(gm.getDisplayName());
+                gameModeRepository.findByOfficialIdentity(identity).ifPresent(other -> {
+                    if (!other.getId().equals(gm.getId())) throw new BadRequestException("An official game with this identity exists; use merge");
+                });
+                gm.setOfficialIdentity(identity); gm.setCatalogOwner(catalog);
+            }
+        }
+        if (request.getDrawDays() != null || request.getDrawTimeLocal() != null || request.getDrawTimeZoneId() != null
+                || request.getDrawTimeSlots() != null) {
+            if (manual) gm.getManualFields().add("schedule");
+        }
         if (request.getDrawDays() != null) {
             if (request.getDrawDays().isEmpty()) {
                 throw new BadRequestException("drawDays cannot be empty");
@@ -164,11 +222,17 @@ public class GameModeService {
                     .jurisdiction(jurisdiction)
                     .drawDays(EnumSet.copyOf(drawDays))
                     .status(GameModeStatus.UP_TO_DATE)
+                    .ownership(GameOwnership.OFFICIAL)
+                    .catalogOwner(scope == GameScope.MULTI_STATE ? "MULTI" : jurisdiction.getCode())
+                    .officialIdentity((scope == GameScope.MULTI_STATE ? "MULTI" : jurisdiction.getCode())
+                            + "." + GameIdentity.canonical(normalizedDisplayName))
+                    .setupStatus("WAITING_FOR_SETUP")
                     .build();
             return gameModeRepository.save(created);
         }
 
         // Don’t let seed silently mutate these
+        if (existing.getManualFields().contains("scope")) return existing;
         if (existing.getScope() != scope) {
             throw new BadRequestException("Seed scope mismatch for modeKey=" + modeKeyForMsg
                     + " (db=" + existing.getScope() + ", seed=" + scope + ")");
@@ -204,8 +268,7 @@ public class GameModeService {
         GameMode gm = gameModeRepository.findLockedById(request.getId())
                 .orElseThrow(() -> new NotFoundException("GameMode not found"));
 
-        changeService.deleteForGame(gm.getId());
-        gameModeRepository.delete(gm);
+        cleanup.delete(gm);
         return ApiResponse.ok("GameMode deleted", null);
     }
 
@@ -223,6 +286,8 @@ public class GameModeService {
 
         String stateCode = normalizeState(request.getStateCode());
         if (stateCode == null) throw new BadRequestException("stateCode is required");
+        catalogs.register(stateCode);
+        events.publishEvent(new GameDiscoveryRequested(stateCode));
 
         List<GameMode> modes = gameModeRepository.findAvailableForState(stateCode);
         List<GameModeResponse> items = modes.stream().map(mode -> changeService.activateDueForGame(mode.getId()))
@@ -299,6 +364,10 @@ public class GameModeService {
         DrawScheduleService.ScheduledDraw next = scheduleService.next(gm);
         return GameModeResponse.builder()
                 .id(gm.getId())
+                .ownership(gm.getOwnership()).lifecycle(gm.getLifecycle()).setupStatus(gm.getSetupStatus())
+                .lastInformationCheckAt(gm.getLastInformationCheckAt()).informationCheckError(gm.getInformationCheckError())
+                .informationCheckDetails(GameInformationCheckState.details(gm))
+                .pendingOfficialInfoJson(gm.getPendingOfficialInfoJson())
                 .modeKey(gm.getModeKey())
                 .displayName(gm.getDisplayName())
                 .scope(gm.getScope())
@@ -349,44 +418,53 @@ public class GameModeService {
         throw new BadRequestException("Unable to generate unique modeKey");
     }
 
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
     public ApiResponse<List<GameModeResponse>> refreshCatalog(ListGameModesByStateRequest _request) {
-        String state = normalizeState(_request.getStateCode());
-        Jurisdiction jurisdiction = jurisdictionRepository.findByCodeIgnoreCase(state)
-                .orElseThrow(() -> new BadRequestException("Unknown state"));
-        var catalog = ingestionService.ingestGameList(state);
-        List<GameModeResponse> refreshed = new ArrayList<>();
-        for (var game : catalog.getGames()) {
-            String externalKey = normalizeToModeKey(game.getGameKey());
-            GameMode mode = gameModeRepository.findByModeKeyIgnoreCase(externalKey).orElse(null);
-            if (mode == null) {
-                List<GameMode> matches = gameModeRepository.findAll().stream()
-                        .filter(candidate -> candidate.getScope() == GameScope.MULTI_STATE
-                                || candidate.getJurisdiction().getCode().equalsIgnoreCase(state))
-                        .filter(candidate -> normalizeToModeKey(candidate.getDisplayName())
-                                .equals(normalizeToModeKey(game.getDisplayName()))).toList();
-                if (matches.size() > 1) throw new BadRequestException("Ambiguous official game match");
-                if (!matches.isEmpty()) mode = matches.get(0);
-            }
-            if (mode == null) {
-                mode = GameMode.builder().displayName(game.getDisplayName())
-                        .modeKey(generateUniqueModeKey(game.getDisplayName(), GameScope.STATE_ONLY, state))
-                        .scope(GameScope.STATE_ONLY).jurisdiction(jurisdiction).build();
-            } else {
-                mode = changeService.activateDueForGame(mode.getId());
-            }
-            if (mode.getScope() == GameScope.STATE_ONLY
-                    && !mode.getJurisdiction().getCode().equalsIgnoreCase(state)) {
-                throw new BadRequestException("Official game key belongs to a different state");
-            }
-            Map<String, Object> before = scheduleSnapshot(mode);
-            mode.setDisplayName(game.getDisplayName());
-            mode.getAvailableStateCodes().add(state);
-            GameMode saved = gameModeRepository.saveAndFlush(mode);
-            changeService.recordInformationChange(saved, changedFields(before, scheduleSnapshot(saved)));
-            refreshed.add(toResponse(saved));
+        List<Long> ids = catalogs.refresh(_request.getStateCode(), true);
+        events.publishEvent(new GameDiscoveryRequested(_request.getStateCode()));
+        if (ids.isEmpty()) {
+            ids = new org.springframework.transaction.support.TransactionTemplate(transactions).execute(tx ->
+                    gameModeRepository.findAvailableForState(_request.getStateCode()).stream().map(GameMode::getId).toList());
         }
+        List<Long> selectedIds = ids;
+        List<GameModeResponse> refreshed = new org.springframework.transaction.support.TransactionTemplate(transactions).execute(tx ->
+                selectedIds.stream().map(id -> {
+                    GetGameModeDetailRequest request = new GetGameModeDetailRequest(); request.setId(id);
+                    return detail(request).getData();
+                }).toList());
         return ApiResponse.ok("Official games refreshed", refreshed);
     }
+
+    private boolean similar(String name, String official) {
+        String left = GameIdentity.canonical(name).replace("_", ""), right = GameIdentity.canonical(official).replace("_", "");
+        if (left.equals(right)) return true;
+        if (Math.min(left.length(), right.length()) < 4) return false;
+        if (left.startsWith(right) || right.startsWith(left)) return true;
+        int[] previous = new int[right.length() + 1];
+        for (int j = 0; j < previous.length; j++) previous[j] = j;
+        for (int i = 1; i <= left.length(); i++) {
+            int[] current = new int[right.length() + 1]; current[0] = i;
+            for (int j = 1; j <= right.length(); j++) current[j] = Math.min(Math.min(current[j - 1] + 1, previous[j] + 1),
+                    previous[j - 1] + (left.charAt(i - 1) == right.charAt(j - 1) ? 0 : 1));
+            previous = current;
+        }
+        return previous[right.length()] <= Math.max(1, Math.min(left.length(), right.length()) / 4);
+    }
+
+    public ApiResponse<Map<String, Object>> merge(MergeGamesRequest request) {
+        return ApiResponse.ok("Manual game merged into official game", merges.merge(request.manualGameId(), request.officialGameId()));
+    }
+    public ApiResponse<List<com.lotteryapp.lottery.domain.gamemode.GameLifecycleNotice>> notices() {
+        return ApiResponse.ok("Game lifecycle notices loaded", merges.notices());
+    }
+    public ApiResponse<Map<String, Object>> cleanupNotice(CleanupGameNoticeRequest request) {
+        return ApiResponse.ok("Game notice cleanup completed", merges.cleanupNotice(request.noticeId()));
+    }
+    @Transactional(Transactional.TxType.NOT_SUPPORTED)
+    public ApiResponse<?> catalogStatus(ListGameModesByStateRequest request) {
+        return ApiResponse.ok("Catalog check status loaded", catalogs.status(request.getStateCode()));
+    }
+
 
     public void applySeedDetails(String _modeKey,
             List<DrawTimeSlotDto> _slots, Set<String> _states) {
@@ -405,6 +483,7 @@ public class GameModeService {
         Map<String, Object> before = scheduleSnapshot(mode);
         String state = mode.getScope() == GameScope.MULTI_STATE ? "MULTI" : mode.getJurisdiction().getCode();
         var official = ingestionService.ingestSchedule(mode.getId(), state);
+        GameInformationCheckState.scheduleSucceeded(mode);
         UpdateGameModeRequest update = new UpdateGameModeRequest();
         update.setId(mode.getId());
         if (official.getDrawDays() != null && !official.getDrawDays().isEmpty()) {
@@ -429,7 +508,39 @@ public class GameModeService {
             if (official.getDrawTimeLocal() != null) unapplied.add("drawTimeLocal");
             if (official.getDrawTimeZoneId() != null) unapplied.add("drawTimeZoneId");
         }
-        ApiResponse<GameModeResponse> response = update(update);
+        if (mode.getManualFields().contains("schedule")) {
+            List<DrawTimeSlotDto> savedSlots = scheduleService.slots(mode);
+            List<DrawTimeSlotDto> proposedSlots = savedSlots;
+            boolean completeComparison = false;
+            if (update.getDrawTimeSlots() != null && !update.getDrawTimeSlots().isEmpty()) {
+                proposedSlots = update.getDrawTimeSlots();
+                completeComparison = proposedSlots.stream().allMatch(slot -> slot.drawDays() != null && !slot.drawDays().isEmpty()
+                        && slot.drawTimeLocal() != null && slot.drawTimeZoneId() != null);
+            } else if (savedSlots.size() == 1 && DrawTimeSlot.DEFAULT.equals(savedSlots.get(0).slotKey())) {
+                DrawTimeSlotDto saved = savedSlots.get(0);
+                completeComparison = update.getDrawDays() != null && update.getDrawTimeLocal() != null && update.getDrawTimeZoneId() != null;
+                proposedSlots = List.of(new DrawTimeSlotDto(saved.slotKey(), saved.label(),
+                        update.getDrawDays() == null ? saved.drawDays() : update.getDrawDays(),
+                        update.getDrawTimeLocal() == null ? saved.drawTimeLocal() : update.getDrawTimeLocal(),
+                        update.getDrawTimeZoneId() == null ? saved.drawTimeZoneId() : update.getDrawTimeZoneId()));
+            } else {
+                if (update.getDrawDays() != null) unapplied.add("drawDays");
+                if (update.getDrawTimeLocal() != null) unapplied.add("drawTimeLocal");
+                if (update.getDrawTimeZoneId() != null) unapplied.add("drawTimeZoneId");
+            }
+            boolean conflict = GameInformationProposals.recordSchedule(mode, savedSlots, proposedSlots, completeComparison);
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("manualOverrideRetained", true); metadata.put("scheduleConflict", conflict);
+            metadata.put("scheduleComparisonComplete", completeComparison);
+            metadata.put("ingestion", official.getMeta());
+            if (!unapplied.isEmpty()) metadata.put("unappliedFields", unapplied.stream().distinct().toList());
+            return ApiResponse.ok("Official schedule retrieved; manual schedule retained", toResponse(mode), null,
+                    metadata);
+        }
+        ApiResponse<GameModeResponse> response = applyUpdate(update, false);
+        GameInformationCheckState.scheduleSucceeded(mode);
+        GameInformationProposals.clear(mode, "schedule");
+        response.setData(toResponse(mode));
         Map<String, Object> metadata = new LinkedHashMap<>(response.getMeta() == null ? Map.of() : response.getMeta());
         metadata.put("ingestion", official.getMeta());
         if (!unapplied.isEmpty()) metadata.put("unappliedFields", unapplied);

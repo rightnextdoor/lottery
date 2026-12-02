@@ -24,11 +24,26 @@ public class TexasHtmlAdapter implements SourceAdapter {
                 String key = name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]+", "_");
                 games.putIfAbsent(key, IngestedGameList.GameInfo.builder().gameKey(key).displayName(name).build());
             }
-            if (!games.isEmpty()) result.setCatalog(IngestedGameList.builder().stateCode(request.stateCode())
-                    .games(new ArrayList<>(games.values())).build());
+            if (!games.isEmpty()) {
+                for (var game : games.values()) {
+                    String folder = switch (game.getGameKey()) {
+                        case "POWERBALL" -> "Powerball"; case "MEGA_MILLIONS" -> "Mega_Millions";
+                        case "LOTTO_TEXAS" -> "Lotto_Texas"; case "TEXAS_TWO_STEP" -> "Texas_Two_Step";
+                        case "CASH_FIVE" -> "Cash_Five"; case "ALL_OR_NOTHING" -> "All_or_Nothing";
+                        case "PICK_3" -> "Pick_3"; case "DAILY_4" -> "Daily_4"; default -> null;
+                    };
+                    if (folder != null) game.setOfficialUrl("https://www.texaslottery.com/export/sites/lottery/Games/" + folder + "/index.html");
+                }
+                result.setCatalog(IngestedGameList.builder().stateCode(request.stateCode())
+                        .authoritativeStateCatalog(!document.truncated() && document.text().contains("Latest Results for"))
+                        .games(new ArrayList<>(games.values())).build());
+            }
             return result;
         }
-        if (request.capability() == SourceCapability.RULES) result.setRules(GameInformationExtractor.rules(document.text()));
+        if (request.capability() == SourceCapability.RULES) {
+            IngestedRules reference = TexasRuleFormatExtractor.extract(document, source, request);
+            result.setRules(TexasRuleFormatExtractor.isReference(source) ? reference : GameInformationExtractor.rules(document.text()));
+        }
         else if (request.capability() == SourceCapability.SCHEDULE) result.setSchedule(GameInformationExtractor.schedule(document.text()));
         else if (!request.isDrawResult()) {
             String text = document.text();

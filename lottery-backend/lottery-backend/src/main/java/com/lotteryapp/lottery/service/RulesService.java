@@ -46,10 +46,12 @@ public class RulesService {
         }
         Rules rules = new Rules();
         definition.applyTo(rules);
+        dateEvidence(rules, input, manual);
         mode.setRules(rules);
         mode.setFormatVersion(mode.getFormatVersion() + 1);
         gameModeRepository.saveAndFlush(mode);
         numberBallService.initializeForGameMode(mode);
+        GameInformationCheckState.rulesSucceeded(mode);
         return ApiResponse.ok("Rules created", response(mode), null,
                 Map.of("rulesChanged", true, "diff", definition.differences(null)));
     }
@@ -65,7 +67,22 @@ public class RulesService {
         RulesDefinition next = RulesDefinition.merge(input, current).validated();
         Map<String, Object> differences = next.differences(current);
         if (differences.isEmpty()) {
+            GameInformationCheckState.rulesSucceeded(mode);
             return ApiResponse.ok("Rules already up to date", response(mode), null, Map.of("rulesChanged", false));
+        }
+        if (current.formatStartDate() == null && next.formatStartDate() != null
+                && !next.formatStartDate().isAfter(LocalDate.now(RuleChangeService.zoneFor(mode)))
+                && differences.size() == 1 && differences.containsKey("formatStartDate")) {
+            mode.getRules().setFormatStartDate(next.formatStartDate());
+            dateEvidence(mode.getRules(), input, manual);
+            mode.setInformationRetryAfter(null);
+            GameInformationCheckState.rulesSucceeded(mode);
+            gameModeRepository.saveAndFlush(mode);
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("rulesChanged", false); metadata.put("ruleStartDateCompleted", true);
+            metadata.put("historyDeleted", false); metadata.put("diff", differences);
+            if (input.getMeta() != null) metadata.put("ingestion", input.getMeta());
+            return ApiResponse.ok("Missing rule-format start date completed", response(mode), null, metadata);
         }
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("rulesChanged", false);
@@ -94,6 +111,7 @@ public class RulesService {
             }
         }
         RuleChange change = changeService.schedule(mode, next, !manual);
+        if (change.getStatus() == RuleChange.Status.APPLIED) dateEvidence(mode.getRules(), input, manual);
         meta.put("ruleChange", changeService.response(change));
         meta.put("rulesChanged", change.getStatus() == RuleChange.Status.APPLIED);
         return ApiResponse.ok(change.getStatus() == RuleChange.Status.APPLIED
@@ -115,7 +133,14 @@ public class RulesService {
         CreateRulesRequest request = _seed == null ? new CreateRulesRequest()
                 : mapper.convertValue(_seed, CreateRulesRequest.class);
         request.setGameModeId(_gameModeId);
-        return create(request);
+        ApiResponse<RulesResponse> result = create(request);
+        if (_seed != null && _seed.getFormatStartDate() != null && mode.getRules() != null) {
+            mode.getRules().setFormatStartDateSourceId(null);
+            mode.getRules().setFormatStartDateEvidenceJson(mapper.writeValueAsString(Map.of(
+                    "basis", "SEED_CONFIGURATION", "formatStartDate", mode.getRules().getFormatStartDate().toString())));
+            result.setData(response(mode));
+        }
+        return result;
     }
 
     private GameMode loadMode(Long _id) {
@@ -139,12 +164,16 @@ public class RulesService {
         }
     }
 
-    private static RulesResponse response(GameMode _mode) {
+    private RulesResponse response(GameMode _mode) {
         if (_mode.getRules() == null) return null;
         Rules rules = _mode.getRules();
         RulesDefinition definition = RulesDefinition.from(rules).validated();
         return RulesResponse.builder()
                 .id(rules.getId()).gameModeId(_mode.getId()).formatStartDate(definition.formatStartDate())
+                .formatStartDateSourceId(rules.getFormatStartDateSourceId())
+                .formatStartDateEvidence(rules.getFormatStartDateEvidenceJson() == null ? null
+                        : mapper.readValue(rules.getFormatStartDateEvidenceJson(),
+                                new tools.jackson.core.type.TypeReference<Map<String, Object>>() {}))
                 .whiteMin(definition.whiteMin()).whiteMax(definition.whiteMax())
                 .whitePickCount(definition.whitePickCount()).whiteOrdered(definition.whiteOrdered())
                 .whiteAllowRepeats(definition.whiteAllowRepeats())
@@ -153,6 +182,22 @@ public class RulesService {
                 .supportedPlayTypes(definition.supportedPlayTypes()).winningConditions(definition.winningConditions())
                 .winningConditionsAvailable(!definition.winningConditions().isEmpty())
                 .formatVersion(_mode.getFormatVersion()).build();
+    }
+
+    private void dateEvidence(Rules rules, IngestedRules input, boolean manual) {
+        if (input.getFormatStartDate() == null) return;
+        Map<String, Object> evidence = new LinkedHashMap<>();
+        evidence.put("basis", manual ? "MANUAL_ENTRY" : "CONFIGURED_RULE_SOURCE");
+        evidence.put("formatStartDate", input.getFormatStartDate().toString());
+        Long sourceId = manual ? null : input.getSourceId();
+        if (!manual && input.getMeta() != null) {
+            if (input.getMeta().get("fieldSources") instanceof Map<?, ?> fields && fields.get("formatStartDate") instanceof Number id)
+                sourceId = id.longValue();
+            if (input.getMeta().get("fieldEvidence") instanceof Map<?, ?> fields && fields.get("formatStartDate") instanceof Map<?, ?> details)
+                details.forEach((key, value) -> evidence.put(key.toString(), value));
+        }
+        rules.setFormatStartDateSourceId(sourceId);
+        rules.setFormatStartDateEvidenceJson(mapper.writeValueAsString(evidence));
     }
 
     private static boolean hasFields(IngestedRules _r) {

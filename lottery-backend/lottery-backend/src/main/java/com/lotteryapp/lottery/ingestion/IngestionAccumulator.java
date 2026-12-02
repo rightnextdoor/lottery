@@ -17,9 +17,12 @@ final class IngestionAccumulator {
     private final IngestedRules rules = new IngestedRules();
     private final IngestedSchedule schedule = new IngestedSchedule();
     private final Map<String, Object> fieldSources = new LinkedHashMap<>();
+    private final Map<String, Object> fieldEvidence = new LinkedHashMap<>();
     private final Map<String, Object> metadata = new LinkedHashMap<>();
     private static final Set<String> CONTEXT_FIELDS = Set.of("class", "gameModeId", "stateCode", "sourceId", "fetchedAt", "meta");
     private Long firstSource;
+    private boolean authoritativeStateCatalog;
+    private final Set<String> discontinuedGameKeys = new LinkedHashSet<>();
 
     IngestionAccumulator(ExtractionRequest request, DrawExtractionValidator validator) { this.request = request; this.validator = validator; }
 
@@ -53,6 +56,11 @@ final class IngestionAccumulator {
         if (result.getSchedule() != null) merge(schedule, result.getSchedule(), sourceId);
         if (result.getCatalog() != null && result.getCatalog().getGames() != null)
             for (var game : result.getCatalog().getGames()) games.putIfAbsent(game.getGameKey(), game);
+        if (result.getCatalog() != null) {
+            authoritativeStateCatalog |= result.getCatalog().isAuthoritativeStateCatalog();
+            if (result.getCatalog().getDiscontinuedGameKeys() != null)
+                discontinuedGameKeys.addAll(result.getCatalog().getDiscontinuedGameKeys());
+        }
         result.getMetadata().forEach((key, value) -> { if (value != null) { metadata.putIfAbsent(key, value); fieldSources.putIfAbsent(key, sourceId); } });
     }
 
@@ -65,6 +73,9 @@ final class IngestionAccumulator {
                 if (missing(existing) && !missing(value)) {
                     property.getWriteMethod().invoke(target, value);
                     fieldSources.put(property.getName(), sourceId);
+                    if (property.getName().equals("formatStartDate") && incoming instanceof IngestedRules input
+                            && input.getMeta() != null && input.getMeta().containsKey("formatStartDateEvidence"))
+                        fieldEvidence.put("formatStartDate", input.getMeta().get("formatStartDateEvidence"));
                 }
             }
         } catch (ReflectiveOperationException | IntrospectionException exception) { throw new IllegalStateException("Cannot merge extracted fields", exception); }
@@ -88,12 +99,14 @@ final class IngestionAccumulator {
     IngestedSchedule schedule() { return schedule; }
     Map<String, Object> metadata() { return metadata; }
     Map<String, Object> fieldSources() { return fieldSources; }
+    Map<String, Object> fieldEvidence() { return fieldEvidence; }
     Long firstSource() { return firstSource; }
-    IngestedGameList catalog() { return IngestedGameList.builder().stateCode(request.stateCode()).games(new ArrayList<>(games.values())).build(); }
+    IngestedGameList catalog() { return IngestedGameList.builder().stateCode(request.stateCode()).games(new ArrayList<>(games.values()))
+            .authoritativeStateCatalog(authoritativeStateCatalog).discontinuedGameKeys(new LinkedHashSet<>(discontinuedGameKeys)).build(); }
 
     boolean complete() {
         SourceCapability capability = request.capability();
-        if (capability == SourceCapability.GAME_LIST) return !games.isEmpty();
+        if (capability == SourceCapability.GAME_LIST) return !request.multiState() && authoritativeStateCatalog && !games.isEmpty();
         if (capability == SourceCapability.RULES) {
             return rules.getFormatStartDate() != null && rules.getWhiteMin() != null && rules.getWhiteMax() != null
                     && rules.getWhitePickCount() != null && rules.getWhiteOrdered() != null && rules.getWhiteAllowRepeats() != null

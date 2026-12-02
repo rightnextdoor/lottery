@@ -42,6 +42,21 @@ public class GameModeController {
         return gameModeService.refreshSchedule(request);
     }
 
+    @PostMapping("/catalog-status")
+    public ApiResponse<?> catalogStatus(@Valid @RequestBody ListGameModesByStateRequest request) {
+        return gameModeService.catalogStatus(request);
+    }
+    @PostMapping("/merge")
+    public ApiResponse<?> merge(@Valid @RequestBody MergeGamesRequest request) {
+        return gameModeService.merge(request);
+    }
+    @PostMapping("/notices")
+    public ApiResponse<?> notices() { return gameModeService.notices(); }
+    @PostMapping("/notices/cleanup")
+    public ApiResponse<?> cleanupNotice(@Valid @RequestBody CleanupGameNoticeRequest request) {
+        return gameModeService.cleanupNotice(request);
+    }
+
     @PostMapping("/detail")
     public ApiResponse<GameModeResponse> detail(@Valid @RequestBody GetGameModeDetailRequest request) {
         return gameModeService.detail(request);

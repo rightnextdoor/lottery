@@ -13,5 +13,8 @@ public record SavedBatchResponse(
         Boolean checked,
         String status,
         List<TicketResponse> tickets,
-        List<BatchCheckRecordResponse> checkRecords
+        List<BatchCheckRecordResponse> checkRecords,
+        String invalidReason,
+        String drawSlot,
+        String originalRulesJson
 ) {}

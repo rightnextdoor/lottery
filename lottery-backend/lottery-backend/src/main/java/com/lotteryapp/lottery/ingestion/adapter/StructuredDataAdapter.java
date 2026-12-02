@@ -182,7 +182,15 @@ public class StructuredDataAdapter implements SourceAdapter {
                 String name = text(node, "displayName", "name", "title");
                 if (name == null || name.isBlank()) continue;
                 String key = text(node, "gameKey", "key", "id", "gameId");
-                games.add(IngestedGameList.GameInfo.builder().gameKey(key == null ? name : key).displayName(name).build());
+                if (com.lotteryapp.lottery.domain.gamemode.GameIdentity.addon(name)) continue;
+                String declaredScope = text(node, "scope");
+                com.lotteryapp.lottery.domain.gamemode.GameScope scope = null;
+                if (declaredScope != null) {
+                    try { scope = com.lotteryapp.lottery.domain.gamemode.GameScope.valueOf(declaredScope.toUpperCase(Locale.ROOT)); }
+                    catch (IllegalArgumentException exception) { result.issue("Unknown game scope; state-only discovery fallback will apply: " + declaredScope); }
+                }
+                games.add(IngestedGameList.GameInfo.builder().gameKey(key == null ? name : key).displayName(name)
+                        .scope(scope).officialUrl(text(node, "officialUrl", "gameUrl")).build());
             }
             if (!games.isEmpty()) result.setCatalog(IngestedGameList.builder().stateCode(request.stateCode()).games(games).build());
             return;

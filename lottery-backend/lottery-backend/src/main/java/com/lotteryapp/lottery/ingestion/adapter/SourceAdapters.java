@@ -15,7 +15,7 @@ public class SourceAdapters {
         if (key.isBlank() || key.endsWith("_PENDING")) throw new BadRequestException("Endpoint adapter is not implemented: " + key);
         boolean recognized = key.matches("(?:HTML|CSV|JSON|PDF)(?:DRAW|RULES|SCHEDULE|GAMELIST)PARSER")
                 || key.matches("(?:POWERBALL|MEGA)_[A-Z0-9_]+_(?:HTML|CSV|JSON|PDF)")
-                || List.of("TEXAS_HTML", "TEXAS_OFFICIAL_GAME_LIST_HTML", "LOTTERYUSA_HTML", "LOTTERYPOST_HTML",
+                || List.of("MULTI_OFFICIAL_HTML", "TEXAS_HTML", "TEXAS_OFFICIAL_GAME_LIST_HTML", "LOTTERYUSA_HTML", "LOTTERYPOST_HTML",
                         "STRUCTURED_JSON", "STRUCTURED_CSV", "REPORT_PDF", "REGIONAL_HTML").contains(key);
         if (!recognized) throw new BadRequestException("Unknown source adapter key: " + source.getParserKey());
         SourceType declared = key.contains("CSV") ? SourceType.CSV : key.contains("JSON") ? SourceType.JSON

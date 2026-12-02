@@ -35,6 +35,41 @@ public class GameMode {
     @Column(nullable = false, length = 80)
     private String displayName;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16, columnDefinition = "varchar(16) default 'LEGACY'")
+    @Builder.Default
+    private GameOwnership ownership = GameOwnership.MANUAL;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20, columnDefinition = "varchar(20) default 'ACTIVE'")
+    @Builder.Default
+    private GameLifecycle lifecycle = GameLifecycle.ACTIVE;
+
+    @Column(unique = true, length = 100)
+    private String officialIdentity;
+    private String catalogOwner;
+    private java.time.Instant lastInformationCheckAt;
+    private String lastInformationSession;
+    private java.time.Instant informationRetryAfter;
+    private java.time.Instant informationLeaseUntil;
+    @Column(length = 2000)
+    private String informationCheckError;
+    @Column(columnDefinition = "TEXT")
+    private String informationCheckDetailsJson;
+    @Column(length = 40)
+    private String setupStatus;
+    @ElementCollection
+    @Builder.Default
+    private Set<String> manualFields = new java.util.HashSet<>();
+    @Column(columnDefinition = "TEXT")
+    private String pendingOfficialInfoJson;
+
+    public void requireAvailable() {
+        if (lifecycle == GameLifecycle.DISCONTINUED)
+            throw new com.lotteryapp.common.exception.BadRequestException("This game is no longer available",
+                    "GAME_DISCONTINUED", java.util.Map.of("gameModeId", id));
+    }
+
     @OneToOne(optional = true, cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @JoinColumn(name = "rules_id", nullable = true)
     private Rules rules;

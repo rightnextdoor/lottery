@@ -9,5 +9,7 @@ public record TicketResponse(
         Boolean excludeLastDrawNumbers,
         Long whiteGroupId,
         Long redGroupId,
-        List<TicketPickResponse> picks
+        List<TicketPickResponse> picks,
+        com.lotteryapp.lottery.domain.gamemode.PlayType playType,
+        String originalGenerationChoicesJson
 ) {}

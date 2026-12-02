@@ -47,6 +47,7 @@ public class BatchService {
         }
 
         GameMode gameMode = ruleChangeService.activateDueForGame(request.gameModeId());
+        gameMode.requireAvailable();
 
         Instant now = Instant.now();
         String name = buildBatchName(gameMode, now);
@@ -248,7 +249,8 @@ public class BatchService {
                 batch.getChecked(),
                 batch.getStatus() == null ? null : batch.getStatus().name(),
                 tickets,
-                records
+                records,
+                batch.getInvalidReason(), batch.getDrawSlot(), batch.getOriginalRulesJson()
         );
     }
 
@@ -271,7 +273,7 @@ public class BatchService {
                 t.getExcludeLastDrawNumbers(),
                 t.getWhiteGroup() == null ? null : t.getWhiteGroup().getId(),
                 t.getRedGroup() == null ? null : t.getRedGroup().getId(),
-                picks
+                picks, t.getPlayType(), t.getOriginalGenerationChoicesJson()
         );
     }
 

@@ -47,6 +47,7 @@ public class TicketGeneratorService {
         }
 
         GameMode gameMode = ruleChangeService.activateDueForGame(gameModeId);
+        gameMode.requireAvailable();
 
         Rules rules = gameMode.getRules();
         if (rules == null) {

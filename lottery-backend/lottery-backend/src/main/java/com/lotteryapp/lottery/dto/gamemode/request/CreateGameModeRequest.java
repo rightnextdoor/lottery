@@ -35,4 +35,7 @@ public class CreateGameModeRequest {
     @Valid
     private List<DrawTimeSlotDto> drawTimeSlots;
     private Set<String> availableStateCodes;
+    private Long officialGameId;
+    private Boolean acceptOfficialMatch;
+    private Boolean keepManual;
 }

@@ -22,6 +22,13 @@ import java.util.Set;
 public class GameModeResponse {
 
     private Long id;
+    private com.lotteryapp.lottery.domain.gamemode.GameOwnership ownership;
+    private com.lotteryapp.lottery.domain.gamemode.GameLifecycle lifecycle;
+    private String setupStatus;
+    private String informationCheckError;
+    private java.util.Map<String, Object> informationCheckDetails;
+    private java.time.Instant lastInformationCheckAt;
+    private String pendingOfficialInfoJson;
 
     private String modeKey;
 

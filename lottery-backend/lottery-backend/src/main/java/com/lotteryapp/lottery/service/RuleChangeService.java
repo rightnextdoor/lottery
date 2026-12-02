@@ -23,6 +23,7 @@ public class RuleChangeService {
     private final DrawResultRepository drawRepository;
     private final DrawConflictRepository conflictRepository;
     private final SavedBatchRepository batchRepository;
+    private final GameLifecycleNoticeRepository lifecycleNotices;
     private final NumberBallService numberBallService;
     private final EntityManager entityManager;
     private final JsonMapper mapper = JsonMapper.builder().build();
@@ -37,6 +38,7 @@ public class RuleChangeService {
     }
 
     private void activateDue(GameMode _mode) {
+        if (_mode.getLifecycle() == GameLifecycle.DISCONTINUED) return;
         LocalDate today = LocalDate.now(zoneFor(_mode));
         for (RuleChange change : changeRepository.findByGameModeIdAndStatusOrderByEffectiveDateAsc(
                 _mode.getId(), RuleChange.Status.PENDING)) {
@@ -53,11 +55,22 @@ public class RuleChangeService {
                 drawRepository.deleteAll(drawRepository.findByGameModeIdOrderByDrawDateDesc(
                         _mode.getId(), org.springframework.data.domain.Pageable.unpaged()));
                 drawRepository.flush();
-                batchRepository.findAllByGameModeId(_mode.getId()).forEach(batch -> batch.setInvalidRulesChanged(true));
+                var invalidBatches = batchRepository.findAllByGameModeId(_mode.getId());
+                invalidBatches.forEach(batch -> batch.setInvalidRulesChanged(true));
+                if (!invalidBatches.isEmpty()) {
+                    GameLifecycleNotice notice = new GameLifecycleNotice();
+                    notice.setId("RULES_CHANGED:" + _mode.getId() + ":" + change.getId());
+                    notice.setGameModeId(_mode.getId()); notice.setGameName(_mode.getDisplayName());
+                    notice.setKind("RULES_CHANGED");
+                    notice.setBatchIdsJson(encode(invalidBatches.stream().map(batch -> batch.getId()).toList()));
+                    lifecycleNotices.save(notice);
+                }
             } else {
                 _mode.setRules(new Rules());
             }
             next.applyTo(_mode.getRules());
+            _mode.getRules().setFormatStartDateSourceId(null);
+            _mode.getRules().setFormatStartDateEvidenceJson(null);
             _mode.setFormatVersion(_mode.getFormatVersion() + 1);
             _mode.setTierRangeStartDate(null);
             _mode.setTierRangeEndDate(null);

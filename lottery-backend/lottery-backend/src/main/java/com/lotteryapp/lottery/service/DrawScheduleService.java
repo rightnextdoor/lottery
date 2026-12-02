@@ -89,7 +89,14 @@ public class DrawScheduleService {
         if (zone != null) validateZone(zone);
         _mode.setDrawTimeLocal(time);
         _mode.setDrawTimeZoneId(zone);
-        if (_slots == null) return;
+        if (_slots == null) {
+            if (_mode.getDrawTimeSlots().size() == 1 && DrawTimeSlot.DEFAULT.equals(_mode.getDrawTimeSlots().get(0).getSlotKey())) {
+                DrawTimeSlot slot = _mode.getDrawTimeSlots().get(0);
+                slot.setDrawDays(new HashSet<>(_mode.getDrawDays()));
+                slot.setDrawTimeLocal(time); slot.setDrawTimeZoneId(zone);
+            }
+            return;
+        }
         if (_slots.isEmpty()) throw new BadRequestException("Supply at least one draw time slot");
         Set<String> keys = new HashSet<>();
         for (DrawTimeSlotDto input : _slots) {

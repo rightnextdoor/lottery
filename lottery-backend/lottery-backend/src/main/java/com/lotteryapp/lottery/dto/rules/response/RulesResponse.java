@@ -19,6 +19,8 @@ public class RulesResponse {
     private Long gameModeId;
 
     private LocalDate formatStartDate;
+    private Long formatStartDateSourceId;
+    private java.util.Map<String, Object> formatStartDateEvidence;
 
     private Integer whiteMin;
     private Integer whiteMax;

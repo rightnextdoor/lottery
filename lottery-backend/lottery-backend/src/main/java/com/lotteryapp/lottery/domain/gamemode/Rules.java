@@ -20,6 +20,9 @@ public class Rules {
 
     @Column(name = "format_start_date")
     private LocalDate formatStartDate;
+    private Long formatStartDateSourceId;
+    @Column(columnDefinition = "TEXT")
+    private String formatStartDateEvidenceJson;
 
     @Column(name = "white_min", nullable = false)
     private Integer whiteMin;

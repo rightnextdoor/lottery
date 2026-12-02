@@ -43,6 +43,10 @@ public class BatchCheckerService {
         SavedBatch batch = savedBatchRepository.findById(request.batchId())
                 .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
         ruleChangeService.activateDueForGame(batch.getGameMode().getId());
+        batch.getGameMode().requireAvailable();
+        if (batch.isGameRemoved() || batch.isMergeConflict())
+            throw new BadRequestException("This batch is no longer valid: " + batch.getInvalidReason(),
+                    "BATCH_INVALID", Map.of("batchId", batch.getId(), "status", batch.getStatus().name()));
         if (batch.isInvalidRulesChanged()) {
             throw new BadRequestException("This batch is invalid because the game rules changed",
                     "BATCH_RULES_CHANGED", Map.of("batchId", batch.getId()));

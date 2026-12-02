@@ -16,6 +16,7 @@ import java.time.Duration;
 import java.util.*;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.InflaterInputStream;
+import org.brotli.dec.BrotliInputStream;
 
 @Component
 public class DefaultHttpDrawSourceClient implements DrawSourceClient {
@@ -61,7 +62,7 @@ public class DefaultHttpDrawSourceClient implements DrawSourceClient {
 
             req.header("User-Agent", "LotteryApp/1.0");
             if (headers == null || headers.keySet().stream().noneMatch(key -> "Accept-Encoding".equalsIgnoreCase(key)))
-                req.header("Accept-Encoding", "gzip, deflate");
+                req.header("Accept-Encoding", "gzip, deflate, br");
 
             if (headers != null) {
                 for (Map.Entry<String, String> e : headers.entrySet()) {
@@ -224,6 +225,7 @@ public class DefaultHttpDrawSourceClient implements DrawSourceClient {
                 InputStream decoded = switch (encoding) {
                     case "gzip", "x-gzip" -> new GZIPInputStream(new ByteArrayInputStream(bytes));
                     case "deflate" -> new InflaterInputStream(new ByteArrayInputStream(bytes));
+                    case "br" -> new BrotliInputStream(new ByteArrayInputStream(bytes));
                     default -> throw new BadRequestException("Unsupported source content encoding: " + encoding);
                 };
                 bytes = readUpToMax(decoded, maxBytes);
