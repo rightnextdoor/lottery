@@ -40,6 +40,7 @@ public class TierService {
 
     private final NumberBallService numberBallService;
     private final NumberBallLifecycleService numberBallLifecycleService;
+    private final HistoryImportService historyImports;
 
     private static final Sort TIER_SORT = Sort.by(
             Sort.Order.desc("tierCount"),
@@ -49,6 +50,7 @@ public class TierService {
 
     public ApiResponse<TierMatrixResponse> getTierMatrix(GetTierMatrixRequest request) {
         Long gameModeId = request.getGameModeId();
+        historyImports.requireTierReady(gameModeId);
 
         gameModeRepository.findById(gameModeId).orElseThrow(() ->
                 new NotFoundException(
@@ -66,6 +68,7 @@ public class TierService {
 
     public ApiResponse<List<NumberBallResponse>> getTierList(GetTierListRequest request) {
         Long gameModeId = request.getGameModeId();
+        historyImports.requireTierReady(gameModeId);
 
         gameModeRepository.findById(gameModeId).orElseThrow(() ->
                 new NotFoundException(
@@ -96,6 +99,8 @@ public class TierService {
     @Transactional
     public ApiResponse<UpdateTierRangeResponse> updateTierRange(UpdateTierRangeRequest request) {
         Long gameModeId = request.getGameModeId();
+        validateTierRangeDates(request.getTierRangeStartDate(), request.getTierRangeEndDate());
+        historyImports.requireReady(gameModeId, request.getTierRangeStartDate(), request.getTierRangeEndDate(), null, 0);
 
         GameMode gm = gameModeRepository.findById(gameModeId).orElseThrow(() ->
                 new NotFoundException(

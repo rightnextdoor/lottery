@@ -10,6 +10,14 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DrawResultRepository extends JpaRepository<DrawResult, Long> {
+    interface Identity {
+        LocalDate getDrawDate();
+        String getDrawSlot();
+    }
+    @Query("select d.drawDate as drawDate, d.drawSlot as drawSlot from DrawResult d "
+            + "where d.gameMode.id = :gameModeId and d.formatVersion = :formatVersion "
+            + "and d.drawDate between :start and :end")
+    List<Identity> findIdentities(Long gameModeId, long formatVersion, LocalDate start, LocalDate end);
 
     List<DrawResult> findAllByGameModeIdAndDrawDateOrderByDrawTimeLocalAscDrawSlotAsc(Long gameModeId, LocalDate drawDate);
 

@@ -18,10 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class ExtractionContextFactory {
     private final GameModeRepository games;
     private final DrawScheduleService schedules;
+    private final com.lotteryapp.lottery.service.HistoryCoverageService coverage;
 
     @Transactional(readOnly = true)
     public ExtractionRequest request(Long id, String state, SourceCapability capability, LocalDate start, LocalDate end) {
-        if (id == null) return new ExtractionRequest(null, "GAME_LIST", null, state, capability, start, end, null, List.of(), "MULTI".equals(state), null);
+        if (id == null) return new ExtractionRequest(null, "GAME_LIST", null, state, capability, start, end, null, List.of(), "MULTI".equals(state), null, null);
         GameMode mode = games.findById(id).orElseThrow(() -> new NotFoundException("GameMode not found"));
         RulesDefinition rules = mode.getRules() == null ? null : RulesDefinition.from(mode.getRules());
         LocalDate today = LocalDate.now(RuleChangeService.zoneFor(mode));
@@ -33,6 +34,7 @@ public class ExtractionContextFactory {
         if (selected == null || selected.isBlank()) selected = mode.getScope() == GameScope.MULTI_STATE
                 ? "MULTI" : mode.getJurisdiction().getCode();
         return new ExtractionRequest(id, mode.getModeKey(), mode.getDisplayName(), selected.toUpperCase(), capability,
-                start, end, rules, schedules.slots(mode), mode.getScope() == GameScope.MULTI_STATE, null);
+                start, end, rules, schedules.slots(mode), mode.getScope() == GameScope.MULTI_STATE, null,
+                capability == SourceCapability.DRAW_HISTORY && start != null ? coverage.expected(mode, start, end, null) : null);
     }
 }

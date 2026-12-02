@@ -38,13 +38,14 @@ public class GameModeService {
     private final GameRecordCleanupService cleanup;
     private final org.springframework.context.ApplicationEventPublisher events;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
+    private final HistoryImportService historyImports;
 
     public GameModeService(GameModeRepository gameModeRepository, JurisdictionRepository jurisdictionRepository,
             DrawScheduleService scheduleService, RuleChangeService changeService,
             com.lotteryapp.lottery.ingestion.IngestionService ingestionService, GameCatalogService catalogs,
             GameMergeService merges, GameRecordCleanupService cleanup,
             org.springframework.context.ApplicationEventPublisher events,
-            org.springframework.transaction.PlatformTransactionManager transactions) {
+            org.springframework.transaction.PlatformTransactionManager transactions, HistoryImportService historyImports) {
         this.gameModeRepository = gameModeRepository;
         this.jurisdictionRepository = jurisdictionRepository;
         this.scheduleService = scheduleService;
@@ -52,6 +53,7 @@ public class GameModeService {
         this.ingestionService = ingestionService;
         this.catalogs = catalogs; this.merges = merges; this.cleanup = cleanup; this.events = events;
         this.transactions = transactions;
+        this.historyImports = historyImports;
     }
 
     @Transactional
@@ -159,6 +161,20 @@ public class GameModeService {
         applyAvailability(gm, request.getAvailableStateCodes());
         GameMode saved = gameModeRepository.save(gm);
         scheduleService.remapLegacyDraws(gm);
+        if (request.getDrawScheduleHistory() != null) {
+            var periods = new ArrayList<DrawSchedulePeriod>();
+            for (var item : request.getDrawScheduleHistory()) {
+                String slot = scheduleService.resolveSlot(gm, item.slotKey());
+                if (item.startDate().isAfter(item.endDate())) throw new BadRequestException("Historical schedule start must precede its end");
+                if (periods.stream().anyMatch(period -> period.getSlotKey().equals(slot)
+                        && !item.startDate().isAfter(period.getEndDate()) && !item.endDate().isBefore(period.getStartDate())))
+                    throw new BadRequestException("Historical schedule periods cannot overlap for the same time slot");
+                DrawSchedulePeriod period = new DrawSchedulePeriod();
+                period.setSlotKey(slot); period.setStartDate(item.startDate()); period.setEndDate(item.endDate());
+                period.days(item.drawDays()); period.setSourceRef(item.sourceRef()); periods.add(period);
+            }
+            gm.getDrawScheduleHistory().clear(); gm.getDrawScheduleHistory().addAll(periods);
+        }
         return ApiResponse.ok("GameMode updated", toResponse(saved), null,
                 Map.of("changes", changedFields(before, scheduleSnapshot(saved))));
     }
@@ -364,6 +380,10 @@ public class GameModeService {
         DrawScheduleService.ScheduledDraw next = scheduleService.next(gm);
         return GameModeResponse.builder()
                 .id(gm.getId())
+                .historyImport(historyImports.peek(gm.getId()))
+                .drawScheduleHistory(gm.getDrawScheduleHistory().stream().map(period ->
+                        new com.lotteryapp.lottery.dto.gamemode.DrawSchedulePeriodDto(period.getSlotKey(), period.getStartDate(),
+                                period.getEndDate(), period.days(), period.getSourceRef())).toList())
                 .ownership(gm.getOwnership()).lifecycle(gm.getLifecycle()).setupStatus(gm.getSetupStatus())
                 .lastInformationCheckAt(gm.getLastInformationCheckAt()).informationCheckError(gm.getInformationCheckError())
                 .informationCheckDetails(GameInformationCheckState.details(gm))

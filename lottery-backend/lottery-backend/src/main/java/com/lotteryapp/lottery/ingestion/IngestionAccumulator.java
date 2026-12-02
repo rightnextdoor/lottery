@@ -123,6 +123,14 @@ final class IngestionAccumulator {
             LocalDate latest = latestExpectedDate();
             return latest != null && completedDraws().stream().anyMatch(draw -> draw.getDrawDate().equals(latest));
         }
+        if (capability == SourceCapability.DRAW_HISTORY && request.expectedDraws() != null) {
+            for (var expected : request.expectedDraws()) {
+                if (request.requestedSlot() != null && !request.requestedSlot().equals(expected.slot())) continue;
+                IngestedDraw draw = draws.get(expected.date() + ":" + expected.slot());
+                if (draw == null || !validator.complete(draw, request)) return false;
+            }
+            return true;
+        }
         if (request.start() == null || request.end() == null || ChronoUnit.DAYS.between(request.start(), request.end()) > 36_600) return false;
         for (LocalDate day = request.start(); !day.isAfter(request.end()); day = day.plusDays(1)) {
             for (var slot : request.slots()) {

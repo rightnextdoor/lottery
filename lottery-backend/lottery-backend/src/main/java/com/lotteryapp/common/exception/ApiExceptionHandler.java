@@ -18,6 +18,16 @@ import java.util.*;
 @RestControllerAdvice
 public class ApiExceptionHandler {
 
+    @ExceptionHandler(com.lotteryapp.lottery.service.HistoryImportNotReadyException.class)
+    public ResponseEntity<com.lotteryapp.lottery.dto.common.ApiResponse<Void>> handleHistoryPending(
+            com.lotteryapp.lottery.service.HistoryImportNotReadyException ex) {
+        var job = (com.lotteryapp.lottery.dto.draw.response.HistoryImportResponse) ex.getReadiness().get("import");
+        boolean pending = job != null && Set.of("WAITING_FOR_IMPORT", "IMPORTING", "RETRY_WAIT").contains(job.status().name());
+        return ResponseEntity.status(pending ? HttpStatus.ACCEPTED : HttpStatus.CONFLICT).body(
+                com.lotteryapp.lottery.dto.common.ApiResponse.ok(ex.getMessage(), null, null,
+                        Map.of("history", ex.getReadiness())));
+    }
+
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ErrorResponse> handleBadRequest(BadRequestException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST)

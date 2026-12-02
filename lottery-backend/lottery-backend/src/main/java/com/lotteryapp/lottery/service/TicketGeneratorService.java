@@ -33,6 +33,7 @@ public class TicketGeneratorService {
     private final TicketGroupRepository ticketGroupRepository;
     private final RuleChangeService ruleChangeService;
     private final NumberBallRepository numberBallRepository;
+    private final HistoryImportService historyImports;
 
     private final TicketGeneratorEngine engine = new TicketGeneratorEngine();
 
@@ -46,6 +47,10 @@ public class TicketGeneratorService {
             throw new BadRequestException("ticketSpecs must contain at least one spec.");
         }
 
+        if (request.ticketSpecs().stream().anyMatch(spec -> spec.whiteGroupId() != null || spec.redGroupId() != null))
+            historyImports.requireTierReady(gameModeId);
+        if (request.ticketSpecs().stream().anyMatch(TicketSpecRequest::excludeLastDrawNumbers))
+            historyImports.requireReady(gameModeId, null, null, null, 1);
         GameMode gameMode = ruleChangeService.activateDueForGame(gameModeId);
         gameMode.requireAvailable();
 

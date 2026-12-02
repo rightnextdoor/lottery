@@ -31,4 +31,6 @@ public class UpdateGameModeRequest {
     private Set<String> availableStateCodes;
     private com.lotteryapp.lottery.domain.gamemode.GameScope scope;
     private String jurisdictionCode;
+    @Valid
+    private List<com.lotteryapp.lottery.dto.gamemode.DrawSchedulePeriodDto> drawScheduleHistory;
 }

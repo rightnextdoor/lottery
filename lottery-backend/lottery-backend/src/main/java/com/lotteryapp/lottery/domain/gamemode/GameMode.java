@@ -63,6 +63,10 @@ public class GameMode {
     private Set<String> manualFields = new java.util.HashSet<>();
     @Column(columnDefinition = "TEXT")
     private String pendingOfficialInfoJson;
+    @ElementCollection
+    @CollectionTable(name = "game_draw_schedule_period", joinColumns = @JoinColumn(name = "game_mode_id"))
+    @Builder.Default
+    private List<DrawSchedulePeriod> drawScheduleHistory = new ArrayList<>();
 
     public void requireAvailable() {
         if (lifecycle == GameLifecycle.DISCONTINUED)

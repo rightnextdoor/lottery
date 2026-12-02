@@ -13,9 +13,24 @@ import org.springframework.web.bind.annotation.*;
 public class DrawController {
 
     private final DrawService drawService;
+    private final com.lotteryapp.lottery.service.HistoryImportService historyImports;
 
-    public DrawController(DrawService drawService) {
+    public DrawController(DrawService drawService, com.lotteryapp.lottery.service.HistoryImportService historyImports) {
         this.drawService = drawService;
+        this.historyImports = historyImports;
+    }
+
+    @PostMapping("/import-status")
+    public ApiResponse<HistoryImportResponse> importStatus(@Valid @RequestBody HistoryImportRequest request) {
+        return ApiResponse.ok("History import status loaded",
+                historyImports.queue(request.gameModeId(), null, null, false));
+    }
+
+    @PostMapping("/import-retry")
+    public ApiResponse<HistoryImportResponse> retryImport(@Valid @RequestBody HistoryImportRequest request) {
+        HistoryImportResponse result = historyImports.queue(request.gameModeId(), null, null, true);
+        return ApiResponse.ok(result.status() == com.lotteryapp.lottery.domain.history.HistoryImportStatus.COMPLETE
+                ? "History already complete" : "History import queued", result);
     }
 
     @PostMapping("/assign-time-slot")

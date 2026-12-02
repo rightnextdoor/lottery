@@ -29,6 +29,8 @@ public class GameModeResponse {
     private java.util.Map<String, Object> informationCheckDetails;
     private java.time.Instant lastInformationCheckAt;
     private String pendingOfficialInfoJson;
+    private com.lotteryapp.lottery.dto.draw.response.HistoryImportResponse historyImport;
+    private List<com.lotteryapp.lottery.dto.gamemode.DrawSchedulePeriodDto> drawScheduleHistory;
 
     private String modeKey;
 

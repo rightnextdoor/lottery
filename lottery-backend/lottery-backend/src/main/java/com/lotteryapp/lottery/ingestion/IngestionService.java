@@ -163,7 +163,7 @@ public class IngestionService {
         if (selectedSlot != null && base.slots().stream().noneMatch(value -> value.slotKey().equals(selectedSlot)))
             throw new BadRequestException("Unknown draw time slot: " + selectedSlot);
         ExtractionRequest request = selectedSlot == null ? base : new ExtractionRequest(base.gameModeId(), base.modeKey(), base.displayName(),
-                base.stateCode(), base.capability(), base.start(), base.end(), base.rules(), base.slots(), base.multiState(), selectedSlot);
+                base.stateCode(), base.capability(), base.start(), base.end(), base.rules(), base.slots(), base.multiState(), selectedSlot, base.expectedDraws());
         List<Source> selected = sources.findAll().stream().filter(Source::isEnabled)
                 .filter(source -> id == null ? source.getStateCode().equalsIgnoreCase(request.stateCode())
                         : Objects.equals(source.getGameModeId(), id) && (request.multiState()

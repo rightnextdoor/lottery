@@ -25,6 +25,8 @@ public final class GameModeTierWindowResolver {
 
         LocalDate start = mode.getTierRangeStartDate();
         LocalDate end = mode.getTierRangeEndDate();
+        if (start != null && rules.getFormatStartDate() != null && start.isBefore(rules.getFormatStartDate()))
+            start = rules.getFormatStartDate();
 
         if (start == null && end == null) {
             start = rules.getFormatStartDate() != null ? rules.getFormatStartDate() : LocalDate.MIN;
