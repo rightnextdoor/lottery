@@ -85,11 +85,12 @@ public class DrawService {
         List<DrawResult> draws = storedDraws(mode, request.getDrawSlot());
         if (draws.isEmpty()) {
             DrawResult saved = saveOfficialFromIngestion(mode,
-                    ingestionService.ingestLatestDraw(mode.getId(), request.getStateCode()));
+                    ingestionService.ingestLatestDrawForSlot(mode.getId(), request.getStateCode(), request.getDrawSlot()));
             if (request.getDrawSlot() == null || request.getDrawSlot().isBlank() || saved.getDrawSlot().equals(
                     scheduleService.resolveSlot(mode, request.getDrawSlot()))) draws = List.of(saved);
         }
         if (draws.isEmpty()) throw new NotFoundException("No result for the selected time slot");
+        onDrawActiveForNumberBalls(mode, draws);
         return ApiResponse.ok("Latest draw loaded", DrawBundleResponse.builder()
                 .gameMode(toGameModeResponse(mode)).draw(toDrawResponse(draws.get(0))).build());
     }
@@ -120,6 +121,7 @@ public class DrawService {
                 mode.getId(), request.getDrawDate(), slot)
                 .orElseGet(() -> saveOfficialFromIngestion(mode,
                         ingestForSlot(mode, request.getStateCode(), request.getDrawDate(), slot)));
+        onDrawActiveForNumberBalls(mode, List.of(draw));
         return ApiResponse.ok("Draw loaded", DrawBundleResponse.builder()
                 .gameMode(toGameModeResponse(mode)).draw(toDrawResponse(draw)).build());
     }
@@ -162,7 +164,7 @@ public class DrawService {
                 .findByGameModeIdAndDrawDateBetweenOrderByDrawDateAsc(mode.getId(), start, end);
 
         if (existing.isEmpty()) {
-            List<IngestedDraw> history = ingestionService.ingestDrawHistory(mode.getId(), request.getStateCode());
+            List<IngestedDraw> history = ingestionService.ingestDrawHistoryRange(mode.getId(), request.getStateCode(), start, end);
 
             List<DrawResult> updatedDraws = new ArrayList<>();
 
@@ -204,9 +206,11 @@ public class DrawService {
         GameMode mode = requireMode(_gameModeId);
         String slot = scheduleService.resolveSlot(mode, _drawSlot);
         if (_drawDate != null) {
-            return toDrawResponse(drawResultRepository.findByGameModeIdAndDrawDateAndDrawSlot(
+            DrawResult draw = drawResultRepository.findByGameModeIdAndDrawDateAndDrawSlot(
                     mode.getId(), _drawDate, slot).orElseGet(() ->
-                    saveOfficialFromIngestion(mode, ingestForSlot(mode, _stateCode, _drawDate, slot))));
+                    saveOfficialFromIngestion(mode, ingestForSlot(mode, _stateCode, _drawDate, slot)));
+            onDrawActiveForNumberBalls(mode, List.of(draw));
+            return toDrawResponse(draw);
         }
         ensureDrawsUpToDate(mode, _stateCode);
         List<DrawResult> draws = storedDraws(mode, slot);
@@ -238,7 +242,7 @@ public class DrawService {
 
         List<IngestedDraw> ingestedHistory;
         try {
-            ingestedHistory = ingestionService.ingestDrawHistory(mode.getId(), stateCode);
+            ingestedHistory = ingestionService.ingestDrawHistoryRange(mode.getId(), stateCode, start, end);
         } catch (Exception ex) {
             // Best-effort: a bad/missing source must not block the caller.
             log.warn("Rebuild draw ingestion failed (modeKey={} id={} stateCode={}): {}",
@@ -347,7 +351,7 @@ public class DrawService {
         if (!manual) {
             // Real data mode: ingest date or latest
             IngestedDraw ingested = (request.getDrawDate() == null)
-                    ? ingestionService.ingestLatestDraw(mode.getId(), request.getStateCode())
+                    ? ingestionService.ingestLatestDrawForSlot(mode.getId(), request.getStateCode(), requestedSlot)
                     : ingestForSlot(mode, request.getStateCode(), request.getDrawDate(), requestedSlot);
 
             DrawResult saved = saveOfficialFromIngestion(mode, ingested);
@@ -361,7 +365,19 @@ public class DrawService {
                     .draw(toDrawResponse(saved))
                     .build();
 
-            return ApiResponse.ok("Official draw ingested", bundle);
+            List<String> missing = new ArrayList<>();
+            if (ingested.getJackpotAmount() == null) missing.add("jackpotAmount");
+            if (ingested.getCashValue() == null) missing.add("cashValue");
+            if (ingested.getDrawTimeLocal() == null) missing.add("drawTimeLocal");
+            if (ingested.getDrawTimeZoneId() == null) missing.add("drawTimeZoneId");
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("ingestion", ingested.getMeta() == null ? Map.of() : ingested.getMeta());
+            metadata.put("missingFetchedFields", missing);
+            metadata.put("winningNumbersComplete", true);
+            metadata.put("drawMetadataComplete", missing.isEmpty());
+            List<String> warnings = missing.isEmpty() ? List.of()
+                    : List.of("Winning numbers were ingested, but the fetch did not provide: " + String.join(", ", missing));
+            return ApiResponse.ok("Official draw ingested", bundle, warnings, metadata);
         }
 
         // Manual mode requires drawDate + at least one pool
@@ -388,6 +404,8 @@ public class DrawService {
                 .origin(DrawOrigin.MANUAL)
                 .build());
 
+        draw.setActiveValuesChanged(draw.getId() == null || !sameNumbers(mode,
+                picksToList(draw, "WHITE"), picksToList(draw, "RED"), request.getWhiteNumbers(), request.getRedNumbers()));
         DrawOrigin priorOrigin = existingOpt.map(DrawResult::getOrigin).orElse(null);
         List<Integer> priorOfficialW = null;
         List<Integer> priorOfficialR = null;
@@ -399,7 +417,7 @@ public class DrawService {
         }
 
         boolean differsFromPriorOfficial = (priorOrigin == DrawOrigin.OFFICIAL)
-                && !sameNumbers(priorOfficialW, priorOfficialR, request.getWhiteNumbers(), request.getRedNumbers());
+                && !sameNumbers(mode, priorOfficialW, priorOfficialR, request.getWhiteNumbers(), request.getRedNumbers());
 
         if (differsFromPriorOfficial) {
             draw.setOrigin(DrawOrigin.MANUAL);
@@ -505,6 +523,7 @@ public class DrawService {
         List<Integer> officialR = readIntList(conflict.getOfficialRedJson());
 
         if (request.getResolution() == ResolveDrawConflictRequest.Resolution.OFFICIAL) {
+            draw.setActiveValuesChanged(!sameNumbers(draw.getGameMode(), picksToList(draw, "WHITE"), picksToList(draw, "RED"), officialW, officialR));
             draw.setOrigin(DrawOrigin.OFFICIAL);
             draw.getPicks().clear();
             addPicks(draw, officialW, officialR);
@@ -599,31 +618,51 @@ public class DrawService {
                         .formatVersion(mode.getFormatVersion())
                         .build());
 
+        draw.setOfficialSourceId(ingested.getSourceId());
+        draw.setOfficialFetchedAt(ingested.getFetchedAt());
+        Map<String, Object> sourceDetails = new LinkedHashMap<>(ingested.getMeta() == null ? Map.of() : ingested.getMeta());
+        sourceDetails.remove("ingestion");
+        sourceDetails.remove("scheduleLookup");
+        try {
+            draw.setOfficialSourceDetailsJson(objectMapper.writeValueAsString(sourceDetails));
+        } catch (com.fasterxml.jackson.core.JsonProcessingException exception) {
+            throw new IllegalStateException("Cannot retain draw source provenance", exception);
+        }
+
         // if there is an active manual draw and official differs, store official snapshot as conflict instead of overwriting
         if (draw.getId() != null && draw.getOrigin() == DrawOrigin.MANUAL) {
             List<Integer> manualW = picksToList(draw, "WHITE");
             List<Integer> manualR = picksToList(draw, "RED");
 
-            if (!sameNumbers(manualW, manualR, officialW, officialR)) {
+            if (!sameNumbers(mode, manualW, manualR, officialW, officialR)) {
                 createOrUpdateConflict(mode, draw, manualW, manualR, officialW, officialR);
                 return draw; // keep manual active
             }
         }
 
-        // otherwise write official into draw result
+        boolean changed = draw.getId() == null || !sameNumbers(mode,
+                picksToList(draw, "WHITE"), picksToList(draw, "RED"), officialW, officialR);
+        if (ingested.getDrawTimeLocal() != null) draw.setDrawTimeLocal(ingested.getDrawTimeLocal());
+        if (ingested.getDrawTimeZoneId() != null) draw.setDrawTimeZoneId(ingested.getDrawTimeZoneId());
+        if (ingested.getJackpotAmount() != null) draw.setJackpotAmount(ingested.getJackpotAmount());
+        if (ingested.getCashValue() != null) draw.setCashValue(ingested.getCashValue());
+        if (ingested.getMultiplier() != null) draw.setMultiplier(ingested.getMultiplier());
         draw.setOrigin(DrawOrigin.OFFICIAL);
-        draw.getPicks().clear();
-        addPicks(draw, officialW, officialR);
+        if (changed) {
+            draw.setActiveValuesChanged(true);
+            draw.getPicks().clear();
+            addPicks(draw, officialW, officialR);
+        }
 
         DrawResult saved = drawResultRepository.save(draw);
 
         // update GameMode snapshot if newest (your method already snapshots from DrawResult picks)
-        syncLatestSnapshotFromIngestionIfLatest(mode, saved, ingested);
+        syncLatestSnapshotFromIngestionIfLatest(mode, saved);
 
         return saved;
     }
 
-    private void syncLatestSnapshotFromIngestionIfLatest(GameMode mode, DrawResult draw, IngestedDraw ingested) {
+    private void syncLatestSnapshotFromIngestionIfLatest(GameMode mode, DrawResult draw) {
         if (!isLatest(mode, draw)) return;
 
         mode.setLatestDrawDate(draw.getDrawDate());
@@ -634,9 +673,6 @@ public class DrawService {
 
         mode.setLatestWhiteWinningCsv(csv(white));
         mode.setLatestRedWinningCsv(csv(red));
-
-        mode.setLatestJackpotAmount(toBigDecimal(ingested.getJackpotAmount()));
-        mode.setLatestCashValue(toBigDecimal(ingested.getCashValue()));
 
         gameModeRepository.save(mode);
     }
@@ -683,7 +719,7 @@ public class DrawService {
         // Case A: Manual entry happened AFTER we already had OFFICIAL data for this date.
         // If numbers differ, create/update conflict (stores BOTH sets) and keep MANUAL active.
         if (priorOrigin == DrawOrigin.OFFICIAL && priorOfficialW != null && priorOfficialR != null) {
-            if (!sameNumbers(manualW, manualR, priorOfficialW, priorOfficialR)) {
+            if (!sameNumbers(mode, manualW, manualR, priorOfficialW, priorOfficialR)) {
                 createOrUpdateConflict(mode, savedDraw, manualW, manualR, priorOfficialW, priorOfficialR);
             } else {
                 // If a conflict somehow exists but numbers now match, remove the conflict.
@@ -764,9 +800,15 @@ public class DrawService {
 
         return DrawResponse.builder()
                 .id(draw.getId())
+                .officialSourceId(draw.getOfficialSourceId()).officialFetchedAt(draw.getOfficialFetchedAt())
                 .drawDate(draw.getDrawDate())
                 .origin(draw.getOrigin())
                 .drawSlot(draw.getDrawSlot()).drawTimeLocal(draw.getDrawTimeLocal())
+                .drawTimeZoneId(draw.getDrawTimeZoneId())
+                .drawAt(draw.getDrawTimeLocal() == null || draw.getDrawTimeZoneId() == null ? null
+                        : draw.getDrawDate().atTime(draw.getDrawTimeLocal())
+                                .atZone(java.time.ZoneId.of(draw.getDrawTimeZoneId())).toInstant())
+                .jackpotAmount(draw.getJackpotAmount()).cashValue(draw.getCashValue()).multiplier(draw.getMultiplier())
                 .formatVersion(draw.getFormatVersion())
                 .whiteNumbers(white)
                 .redNumbers(red)
@@ -794,16 +836,16 @@ public class DrawService {
     // schedule helpers
     // -----------------------------
 
-    private static BigDecimal toBigDecimal(Long value) {
-        return value == null ? null : BigDecimal.valueOf(value);
-    }
-
     private void onDrawActiveForNumberBalls(GameMode mode, List<DrawResult> draws) {
-        if (draws == null || draws.isEmpty()) return;
-
+        if (draws == null || draws.stream().noneMatch(DrawResult::isActiveValuesChanged)) return;
+        LocalDate today = LocalDate.now(RuleChangeService.zoneFor(mode));
+        List<DrawResult> history = drawResultRepository.findByGameModeIdOrderByDrawDateDesc(mode.getId(), Pageable.unpaged())
+                .stream().filter(draw -> !draw.getDrawDate().isAfter(today)
+                        && (mode.getRules().getFormatStartDate() == null || !draw.getDrawDate().isBefore(mode.getRules().getFormatStartDate()))).toList();
         List<NumberBall> balls = numberBallService.getBallsByGameModeId(mode.getId());
-        numberBallLifecycleService.applydraw(mode, draws, balls);
+        numberBallLifecycleService.recomputeFromStoredHistory(mode, history, balls);
         numberBallService.saveAll(balls);
+        draws.forEach(draw -> draw.setActiveValuesChanged(false));
     }
 
     private LocalDate computeLatestExpectedDrawDate(GameMode mode) {
@@ -942,8 +984,14 @@ public class DrawService {
         }
     }
 
-    private static boolean sameNumbers(List<Integer> mw, List<Integer> mr, List<Integer> ow, List<Integer> orr) {
-        return normalize(mw).equals(normalize(ow)) && normalize(mr).equals(normalize(orr));
+    private static boolean sameNumbers(GameMode mode, List<Integer> mw, List<Integer> mr, List<Integer> ow, List<Integer> orr) {
+        return comparePool(mw, ow, mode.getRules().getWhiteOrdered()) && comparePool(mr, orr, mode.getRules().getRedOrdered());
+    }
+
+    private static boolean comparePool(List<Integer> left, List<Integer> right, Boolean ordered) {
+        List<Integer> a = new ArrayList<>(normalize(left)), b = new ArrayList<>(normalize(right));
+        if (!Boolean.TRUE.equals(ordered)) { Collections.sort(a); Collections.sort(b); }
+        return a.equals(b);
     }
 
     private static List<Integer> normalize(List<Integer> in) {
@@ -1076,15 +1124,7 @@ public class DrawService {
     }
 
     private IngestedDraw ingestForSlot(GameMode _mode, String _state, LocalDate _date, String _slot) {
-        if (scheduleService.slots(_mode).size() == 1) {
-            IngestedDraw draw = ingestionService.ingestDrawByDate(_mode.getId(), _state, _date);
-            draw.setDrawSlot(_slot);
-            return draw;
-        }
-        return ingestionService.ingestDrawHistory(_mode.getId(), _state).stream()
-                .filter(draw -> _date.equals(draw.getDrawDate()))
-                .filter(draw -> _slot.equals(resolveIngestedSlot(_mode, draw)))
-                .findFirst().orElseThrow(() -> new NotFoundException("No official result for the selected time slot"));
+        return ingestionService.ingestDrawByDateForSlot(_mode.getId(), _state, _date, _slot);
     }
 
     private String resolveIngestedSlot(GameMode _mode, IngestedDraw _draw) {

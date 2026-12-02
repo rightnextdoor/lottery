@@ -12,6 +12,7 @@ import java.time.Instant;
 public class SourceResponse {
 
     private Long id;
+    private com.lotteryapp.lottery.ingestion.model.EndpointReport lastAttempt;
     private String sourceKey;
     private String endpointKey;
     private boolean userModified;

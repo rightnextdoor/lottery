@@ -24,12 +24,16 @@ public class SourceService {
     private final SourceRepository sourceRepository;
     private final com.lotteryapp.lottery.repository.GameModeRepository gameModeRepository;
     private final SourceConfigurationValidator configurationValidator;
+    private final com.lotteryapp.lottery.repository.SourceIngestionAttemptRepository attemptRepository;
+    private final tools.jackson.databind.json.JsonMapper diagnosticMapper = tools.jackson.databind.json.JsonMapper.builder().build();
     private final com.lotteryapp.lottery.repository.SourceSeedSuppressionRepository suppressionRepository;
 
     public SourceService(SourceRepository sourceRepository,
             com.lotteryapp.lottery.repository.GameModeRepository gameModeRepository,
             SourceConfigurationValidator configurationValidator,
-            com.lotteryapp.lottery.repository.SourceSeedSuppressionRepository suppressionRepository) {
+            com.lotteryapp.lottery.repository.SourceSeedSuppressionRepository suppressionRepository,
+            com.lotteryapp.lottery.repository.SourceIngestionAttemptRepository attemptRepository) {
+        this.attemptRepository = attemptRepository;
         this.suppressionRepository = suppressionRepository;
         this.gameModeRepository = gameModeRepository;
         this.configurationValidator = configurationValidator;
@@ -271,9 +275,15 @@ public class SourceService {
     }
 
 
+    private com.lotteryapp.lottery.ingestion.model.EndpointReport lastAttempt(Long sourceId) {
+        return attemptRepository.findTopBySourceIdOrderByCreatedAtDesc(sourceId).map(attempt ->
+                diagnosticMapper.readValue(attempt.getReportJson(), com.lotteryapp.lottery.ingestion.model.EndpointReport.class)).orElse(null);
+    }
+
     private SourceResponse toResponse(Source s) {
         return SourceResponse.builder()
                 .id(s.getId())
+                .lastAttempt(lastAttempt(s.getId()))
                 .sourceKey(s.getSourceKey()).endpointKey(s.getEndpointKey()).userModified(s.isUserModified())
                 .capabilityHealth(s.getCapabilityHealth().stream().map(h ->
                         new com.lotteryapp.lottery.dto.source.response.SourceCapabilityHealthResponse(

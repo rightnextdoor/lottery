@@ -38,29 +38,26 @@ public class NumberBallLifecycleService {
         numberBallService.initializeForGameMode(mode);
     }
 
-    /**
-     * Incremental update when a new DrawResult is saved.
-     * - bump totalCount
-     * - bump tierCount only if drawDate within current tier window
-     * - update lastDrawnDate
-     * - then recalc tiers (or schedule it) for that game/pool
-     */
-    public void applydraw(GameMode mode, List<DrawResult> draws, List<NumberBall> balls) {
+    public void recomputeFromStoredHistory(GameMode mode, List<DrawResult> history, List<NumberBall> balls) {
         requireRules(mode);
-
-        applyCountsFromDraws(balls, draws, true);
-
+        Map<PoolType, Map<Integer, NumberBall>> index = new EnumMap<>(PoolType.class);
+        for (NumberBall ball : balls) {
+            ball.setTotalCount(0); ball.setTierCount(0); ball.setLastDrawnDate(null);
+            index.computeIfAbsent(ball.getPoolType(), ignored -> new HashMap<>()).put(ball.getNumberValue(), ball);
+        }
         TierWindow window = GameModeTierWindowResolver.resolve(mode, LocalDate.now());
-        for(DrawResult draw: draws){
-            if (draw == null || draw.getDrawDate() == null) continue;
-
-            if (!draw.getDrawDate().isBefore(window.start()) && !draw.getDrawDate().isAfter(window.end())) {
-                bumpCounts(balls, draw.getPicks(), false);
+        for (DrawResult draw : history) {
+            LocalDate date = draw.getDrawDate();
+            boolean inWindow = !date.isBefore(window.start()) && !date.isAfter(window.end());
+            for (DrawPick pick : draw.getPicks()) {
+                NumberBall ball = index.getOrDefault(pick.getPoolType(), Collections.emptyMap()).get(pick.getNumberValue());
+                if (ball == null) continue;
+                ball.setTotalCount(safeInt(ball.getTotalCount()) + 1);
+                if (inWindow) ball.setTierCount(safeInt(ball.getTierCount()) + 1);
+                if (ball.getLastDrawnDate() == null || date.isAfter(ball.getLastDrawnDate())) ball.setLastDrawnDate(date);
             }
         }
-
         NumberBallTierEngine.assignTiers(balls, cutoffs);
-
     }
 
     /**

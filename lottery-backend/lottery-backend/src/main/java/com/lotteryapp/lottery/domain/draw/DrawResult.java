@@ -36,6 +36,14 @@ public class DrawResult {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Transient
+    private boolean activeValuesChanged;
+
+    private Long officialSourceId;
+    private Instant officialFetchedAt;
+    @Column(columnDefinition = "TEXT")
+    private String officialSourceDetailsJson;
+
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     @JoinColumn(name = "game_mode_id", nullable = false)
     private GameMode gameMode;
@@ -50,6 +58,11 @@ public class DrawResult {
 
     @Column(name = "draw_time_local")
     private java.time.LocalTime drawTimeLocal;
+
+    private String drawTimeZoneId;
+    private Long jackpotAmount;
+    private Long cashValue;
+    private Integer multiplier;
 
     @Column(name = "format_version", nullable = false, columnDefinition = "bigint default 0")
     @Builder.Default

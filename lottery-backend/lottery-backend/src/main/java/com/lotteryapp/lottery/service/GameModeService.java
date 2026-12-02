@@ -419,9 +419,21 @@ public class GameModeService {
             update.setDrawDays(days);
         }
         update.setDrawTimeSlots(official.getDrawTimeSlots());
-        update.setDrawTimeLocal(official.getDrawTimeLocal());
-        update.setDrawTimeZoneId(official.getDrawTimeZoneId());
+        List<String> unapplied = new ArrayList<>();
+        var candidateTime = official.getDrawTimeLocal() == null ? mode.getDrawTimeLocal() : official.getDrawTimeLocal();
+        var candidateZone = official.getDrawTimeZoneId() == null ? mode.getDrawTimeZoneId() : official.getDrawTimeZoneId();
+        if (candidateTime != null && candidateZone != null && !candidateZone.isBlank()) {
+            update.setDrawTimeLocal(official.getDrawTimeLocal());
+            update.setDrawTimeZoneId(official.getDrawTimeZoneId());
+        } else {
+            if (official.getDrawTimeLocal() != null) unapplied.add("drawTimeLocal");
+            if (official.getDrawTimeZoneId() != null) unapplied.add("drawTimeZoneId");
+        }
         ApiResponse<GameModeResponse> response = update(update);
+        Map<String, Object> metadata = new LinkedHashMap<>(response.getMeta() == null ? Map.of() : response.getMeta());
+        metadata.put("ingestion", official.getMeta());
+        if (!unapplied.isEmpty()) metadata.put("unappliedFields", unapplied);
+        response.setMeta(metadata);
         changeService.recordInformationChange(mode, changedFields(before, scheduleSnapshot(mode)));
         return response;
     }

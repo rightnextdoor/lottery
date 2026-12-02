@@ -17,7 +17,7 @@ public class SourceHealthService {
     @Value("${lottery.ingestion.failureThreshold:3}")
     private int failureThreshold;
 
-    @Transactional
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
     public void recordOutcome(Long _sourceId, SourceCapability _capability, boolean _success, String _reason) {
         Source source = sourceRepository.findLockedById(_sourceId)
                 .orElseThrow(() -> new NotFoundException("Source not found"));

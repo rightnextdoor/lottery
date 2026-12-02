@@ -9,6 +9,8 @@ import java.util.List;
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class DrawResponse {
     private Long id;
+    private Long officialSourceId;
+    private java.time.Instant officialFetchedAt;
     private LocalDate drawDate;
     private DrawOrigin origin;
 
@@ -20,5 +22,10 @@ public class DrawResponse {
     private boolean conflictAcknowledged;
     private String drawSlot;
     private java.time.LocalTime drawTimeLocal;
+    private String drawTimeZoneId;
+    private java.time.Instant drawAt;
+    private Long jackpotAmount;
+    private Long cashValue;
+    private Integer multiplier;
     private long formatVersion;
 }
