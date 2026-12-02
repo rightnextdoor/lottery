@@ -48,6 +48,10 @@ public class RulesService {
         definition.applyTo(rules);
         dateEvidence(rules, input, manual);
         mode.setRules(rules);
+        if (manual) {
+            mode.getManualFields().add("rules");
+            if (input.getFormatStartDate() != null) mode.getManualFields().add("formatStartDate");
+        }
         mode.setFormatVersion(mode.getFormatVersion() + 1);
         gameModeRepository.saveAndFlush(mode);
         numberBallService.initializeForGameMode(mode);
@@ -67,6 +71,7 @@ public class RulesService {
         RulesDefinition next = RulesDefinition.merge(input, current).validated();
         Map<String, Object> differences = next.differences(current);
         if (differences.isEmpty()) {
+            if (!manual) retainRuleProposals(mode, current, next, input);
             GameInformationCheckState.rulesSucceeded(mode);
             return ApiResponse.ok("Rules already up to date", response(mode), null, Map.of("rulesChanged", false));
         }
@@ -74,6 +79,7 @@ public class RulesService {
                 && !next.formatStartDate().isAfter(LocalDate.now(RuleChangeService.zoneFor(mode)))
                 && differences.size() == 1 && differences.containsKey("formatStartDate")) {
             mode.getRules().setFormatStartDate(next.formatStartDate());
+            if (manual) mode.getManualFields().add("formatStartDate");
             dateEvidence(mode.getRules(), input, manual);
             mode.setInformationRetryAfter(null);
             GameInformationCheckState.rulesSucceeded(mode);
@@ -87,14 +93,23 @@ public class RulesService {
         Map<String, Object> meta = new LinkedHashMap<>();
         meta.put("rulesChanged", false);
         meta.put("diff", differences);
+        boolean announcedFormat = !manual && Boolean.TRUE.equals(input.getConfirmedFormatChange())
+                && input.getFormatStartDate() != null && (current.formatStartDate() == null
+                    || input.getFormatStartDate().isAfter(current.formatStartDate()));
+        if (!manual && !announcedFormat) {
+            retainRuleProposals(mode, current, next, input);
+            GameInformationCheckState.rulesSucceeded(mode);
+            var conflicts = GameInformationProposals.responses(mode).stream()
+                    .filter(row -> Set.of("rules", "formatStartDate").contains(row.field())).toList();
+            boolean prompt = conflicts.stream().anyMatch(com.lotteryapp.lottery.dto.gamemode.response.GameFieldConflictResponse::promptEligible);
+            meta.put("conflict", prompt); meta.put("fieldConflicts", conflicts);
+            meta.put("manualOverrideRetained", !prompt); meta.put("officialChangeUnconfirmed", true);
+            if (prompt && input.getFormatStartDate() == null) meta.put("effectiveDateRequired", true);
+            return ApiResponse.ok(prompt ? "Official rules differ and require review" : "Retained rule decision preserved", response(mode), null, meta);
+        }
         if (input.getFormatStartDate() == null) {
             meta.put("effectiveDateRequired", true);
             return ApiResponse.ok("A changed format requires its effective date", response(mode), null, meta);
-        }
-        if (!manual && !Boolean.TRUE.equals(input.getConfirmedFormatChange())) {
-            meta.put("conflict", true);
-            meta.put("officialChangeUnconfirmed", true);
-            return ApiResponse.ok("Official rules differ and require review", response(mode), null, meta);
         }
         if (current.formatStartDate() != null && next.formatStartDate().isBefore(current.formatStartDate())) {
             throw new BadRequestException("A new format cannot start before the active format");
@@ -125,6 +140,80 @@ public class RulesService {
         return ApiResponse.ok("Rules loaded", response(mode));
     }
 
+    private void retainRuleProposals(GameMode mode, RulesDefinition current, RulesDefinition next, IngestedRules input) {
+        var differences = new LinkedHashMap<>(next.differences(current)); differences.remove("formatStartDate");
+        if (!differences.isEmpty() || mode.getManualFields().contains("rules") || GameInformationProposals.read(mode).containsKey("rules")) {
+            GameInformationProposals.record(mode, "rules", current, differences.isEmpty() ? current : next, completeRuleInput(input));
+            Map<String, Object> evidence = new LinkedHashMap<>();
+            evidence.put("effectiveDateKnown", input.getFormatStartDate() != null);
+            if (input.getFormatStartDate() != null) evidence.put("officialEffectiveDate", input.getFormatStartDate().toString());
+            if (input.getSourceId() != null) evidence.put("officialSourceId", input.getSourceId());
+            GameInformationProposals.annotate(mode, "rules", evidence);
+        }
+        if (input.getFormatStartDate() != null && (!Objects.equals(current.formatStartDate(), input.getFormatStartDate())
+                || mode.getManualFields().contains("formatStartDate") || GameInformationProposals.read(mode).containsKey("formatStartDate"))) {
+            GameInformationProposals.record(mode, "formatStartDate", current.formatStartDate(), input.getFormatStartDate());
+            if (input.getSourceId() != null) GameInformationProposals.annotate(mode, "formatStartDate", Map.of("officialSourceId", input.getSourceId()));
+        }
+    }
+
+    private boolean completeRuleInput(IngestedRules input) {
+        return input.getWhiteMin() != null && input.getWhiteMax() != null && input.getWhitePickCount() != null
+                && input.getWhiteOrdered() != null && input.getWhiteAllowRepeats() != null && input.getRedPickCount() != null
+                && (input.getRedPickCount() == 0 || input.getRedMin() != null && input.getRedMax() != null
+                    && input.getRedOrdered() != null && input.getRedAllowRepeats() != null)
+                && input.getSupportedPlayTypes() != null && input.getWinningConditions() != null;
+    }
+
+    public ApiResponse<RulesResponse> resolveOfficialConflict(com.lotteryapp.lottery.dto.gamemode.request.GameFieldConflictRequest request) {
+        GameMode mode = loadMode(request.gameModeId()); mode.requireAvailable();
+        var proposal = GameInformationProposals.require(mode, request.field(), request.expectedRevision());
+        RulesDefinition current = RulesDefinition.from(mode.getRules()).validated();
+        IngestedRules input = new IngestedRules();
+        boolean manualDate = false;
+        if (request.field().equals("formatStartDate")) input.setFormatStartDate(LocalDate.parse(proposal.get("official").toString()));
+        else {
+            input = mapper.convertValue(proposal.get("official"), IngestedRules.class);
+            var numberDifferences = new LinkedHashMap<>(RulesDefinition.merge(input, current).validated().differences(current));
+            numberDifferences.remove("formatStartDate");
+            if (numberDifferences.isEmpty()) {
+                mode.getManualFields().remove("rules"); GameInformationProposals.clear(mode, "rules");
+                return ApiResponse.ok("Matching official number rules selected", response(mode));
+            }
+            LocalDate effective = proposal.get("officialEffectiveDate") == null ? null
+                    : LocalDate.parse(proposal.get("officialEffectiveDate").toString());
+            if (!Boolean.TRUE.equals(proposal.get("effectiveDateKnown"))) {
+                effective = request.effectiveDate(); manualDate = true;
+            }
+            if (effective == null) throw new BadRequestException("An effectiveDate is required to apply the retained official number rules");
+            input.setFormatStartDate(effective);
+        }
+        RulesDefinition target = RulesDefinition.merge(input, current).validated();
+        var differences = target.differences(current);
+        if (differences.isEmpty()) {
+            mode.getManualFields().remove(request.field()); GameInformationProposals.clear(mode, request.field());
+            return ApiResponse.ok("Matching official rules selected", response(mode));
+        }
+        String token = confirmationToken(mode, target);
+        if (!Boolean.TRUE.equals(request.confirmHistoryDeletion()) || !token.equals(request.confirmationToken())) {
+            Map<String, Object> metadata = new LinkedHashMap<>();
+            metadata.put("confirmationRequired", true); metadata.put("confirmationToken", token);
+            metadata.put("field", request.field()); metadata.put("diff", differences);
+            metadata.put("warning", "Applying these rules permanently deletes previous draw history and tier statistics and invalidates existing batches");
+            return ApiResponse.ok("Confirm using these official rules", response(mode), null, metadata);
+        }
+        RuleChange change = changeService.schedule(mode, target, true,
+                request.field().equals("formatStartDate") ? Set.of("formatStartDate") : null);
+        change.setManualStartDateOverride(manualDate);
+        if (change.getStatus() == RuleChange.Status.APPLIED) {
+            if (manualDate) mode.getManualFields().add("formatStartDate");
+            if (proposal.get("officialSourceId") instanceof Number source) input.setSourceId(source.longValue());
+            dateEvidence(mode.getRules(), input, manualDate);
+        } else GameInformationProposals.retain(mode, request.field(), com.lotteryapp.lottery.domain.draw.ConflictDecision.DISMISSED, request.expectedRevision());
+        return ApiResponse.ok(change.getStatus() == RuleChange.Status.APPLIED ? "Official rules selected" : "Official rules scheduled",
+                response(mode), null, Map.of("ruleChange", changeService.response(change), "rulesChanged", change.getStatus() == RuleChange.Status.APPLIED));
+    }
+
     public ApiResponse<RulesResponse> upsertForSeed(Long _gameModeId, GameModesSeedFile.RulesSeed _seed) {
         GameMode mode = loadMode(_gameModeId);
         if (mode.getRules() != null) {
@@ -134,6 +223,7 @@ public class RulesService {
                 : mapper.convertValue(_seed, CreateRulesRequest.class);
         request.setGameModeId(_gameModeId);
         ApiResponse<RulesResponse> result = create(request);
+        if (_seed != null) { mode.getManualFields().remove("rules"); mode.getManualFields().remove("formatStartDate"); }
         if (_seed != null && _seed.getFormatStartDate() != null && mode.getRules() != null) {
             mode.getRules().setFormatStartDateSourceId(null);
             mode.getRules().setFormatStartDateEvidenceJson(mapper.writeValueAsString(Map.of(
@@ -181,6 +271,12 @@ public class RulesService {
                 .redOrdered(definition.redOrdered()).redAllowRepeats(definition.redAllowRepeats())
                 .supportedPlayTypes(definition.supportedPlayTypes()).winningConditions(definition.winningConditions())
                 .winningConditionsAvailable(!definition.winningConditions().isEmpty())
+                .origin(_mode.getManualFields().contains("rules") && _mode.getManualFields().contains("formatStartDate") ? "MANUAL"
+                        : _mode.getManualFields().contains("rules") || _mode.getManualFields().contains("formatStartDate") ? "MIXED" : "OFFICIAL")
+                .manualFields(_mode.getManualFields().stream().filter(field -> Set.of("rules", "formatStartDate").contains(field))
+                        .collect(java.util.stream.Collectors.toSet()))
+                .fieldConflicts(GameInformationProposals.responses(_mode).stream()
+                        .filter(row -> Set.of("rules", "formatStartDate").contains(row.field())).toList())
                 .formatVersion(_mode.getFormatVersion()).build();
     }
 

@@ -16,4 +16,7 @@ public class DrawSyncStatusResponse {
 
     private int missingDrawCountEstimate;
     private long conflictCount;
+    private long unresolvedConflictCount;
+    private long retainedManualConflictCount;
+    private long promptEligibleConflictCount;
 }

@@ -286,7 +286,7 @@ public class IngestionService {
         IngestedRules rules = result.getRules();
         if (rules != null && rules.getFormatStartDate() != null && request.rules() != null && request.rules().formatStartDate() != null
                 && rules.getFormatStartDate().isBefore(request.rules().formatStartDate())) {
-            result.issue("Older rule definition ignored"); result.setRules(null); rules = null;
+            result.issue("Official rule date precedes the active start date; retained for conflict review");
         }
         if (rules != null) {
             if (rules.getWhitePickCount() != null && rules.getWhitePickCount() < 1) { rules.setWhitePickCount(null); result.issue("Invalid main pick count"); }

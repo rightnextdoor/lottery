@@ -20,4 +20,9 @@ public class DrawConflictResponse {
     private List<Integer> officialRed;
 
     private boolean acknowledged;
+    private com.lotteryapp.lottery.domain.draw.ConflictDecision decision;
+    private long revision;
+    private boolean resolved;
+    private boolean promptEligible;
+    private boolean canUseOfficial;
 }

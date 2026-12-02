@@ -63,6 +63,8 @@ public class GameMode {
     private Set<String> manualFields = new java.util.HashSet<>();
     @Column(columnDefinition = "TEXT")
     private String pendingOfficialInfoJson;
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean conflictPolicyInitialized;
     private String dataLeaseToken;
     private java.time.Instant dataLeaseUntil;
     private java.time.Instant jackpotUpdatedAfterDrawAt;

@@ -101,6 +101,11 @@ public class DrawController {
         return drawService.acknowledgeConflict(request);
     }
 
+    @PostMapping("/conflicts/claim-prompt")
+    public ApiResponse<DrawConflictResponse> claimPrompt(@Valid @RequestBody AcknowledgeDrawConflictRequest request) {
+        return drawService.claimConflictPrompt(request);
+    }
+
     @PostMapping("/conflicts/resolve")
     public ApiResponse<Void> resolve(@Valid @RequestBody ResolveDrawConflictRequest request) {
         return drawService.resolveConflict(request);

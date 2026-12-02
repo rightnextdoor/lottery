@@ -7,6 +7,7 @@ import lombok.*;
 public class ResolveDrawConflictRequest {
     @NotNull private Long conflictId;
     @NotNull private Resolution resolution;
+    private Long expectedRevision;
 
     public enum Resolution {
         MANUAL,

@@ -24,6 +24,10 @@ public class RuleChange {
 
     @Column(nullable = false)
     private boolean official;
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean manualStartDateOverride;
+    @Column(columnDefinition = "TEXT")
+    private String officialFieldsJson;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

@@ -39,13 +39,14 @@ public class GameModeService {
     private final org.springframework.context.ApplicationEventPublisher events;
     private final org.springframework.transaction.PlatformTransactionManager transactions;
     private final HistoryImportService historyImports;
+    private final RulesService rulesService;
 
     public GameModeService(GameModeRepository gameModeRepository, JurisdictionRepository jurisdictionRepository,
             DrawScheduleService scheduleService, RuleChangeService changeService,
             com.lotteryapp.lottery.ingestion.IngestionService ingestionService, GameCatalogService catalogs,
             GameMergeService merges, GameRecordCleanupService cleanup,
             org.springframework.context.ApplicationEventPublisher events,
-            org.springframework.transaction.PlatformTransactionManager transactions, HistoryImportService historyImports) {
+            org.springframework.transaction.PlatformTransactionManager transactions, HistoryImportService historyImports, RulesService rulesService) {
         this.gameModeRepository = gameModeRepository;
         this.jurisdictionRepository = jurisdictionRepository;
         this.scheduleService = scheduleService;
@@ -54,6 +55,7 @@ public class GameModeService {
         this.catalogs = catalogs; this.merges = merges; this.cleanup = cleanup; this.events = events;
         this.transactions = transactions;
         this.historyImports = historyImports;
+        this.rulesService = rulesService;
     }
 
     @Transactional
@@ -102,7 +104,10 @@ public class GameModeService {
 
         scheduleService.configure(gm, request.getDrawTimeSlots(), request.getDrawTimeLocal(), request.getDrawTimeZoneId());
         applyAvailability(gm, request.getAvailableStateCodes());
-        gm.getManualFields().addAll(Set.of("displayName", "schedule"));
+        gm.getManualFields().addAll(Set.of("displayName", "drawDays"));
+        if (request.getDrawTimeLocal() != null) gm.getManualFields().add("drawTimeLocal");
+        if (request.getDrawTimeZoneId() != null) gm.getManualFields().add("drawTimeZoneId");
+        if (request.getDrawTimeSlots() != null) gm.getManualFields().add("drawTimeSlots");
         GameMode saved = gameModeRepository.save(gm);
         return ApiResponse.ok("GameMode created", toResponse(saved));
     }
@@ -117,6 +122,7 @@ public class GameModeService {
         if (request.getId() == null) throw new BadRequestException("id is required");
 
         GameMode gm = changeService.activateDueForGame(request.getId());
+        GameInformationProposals.expandLegacySchedule(gm);
         gm.requireAvailable();
         if (manual) gm.setInformationRetryAfter(null);
         Map<String, Object> before = scheduleSnapshot(gm);
@@ -148,7 +154,12 @@ public class GameModeService {
         }
         if (request.getDrawDays() != null || request.getDrawTimeLocal() != null || request.getDrawTimeZoneId() != null
                 || request.getDrawTimeSlots() != null) {
-            if (manual) gm.getManualFields().add("schedule");
+            if (manual) {
+                if (request.getDrawDays() != null) gm.getManualFields().add("drawDays");
+                if (request.getDrawTimeLocal() != null) gm.getManualFields().add("drawTimeLocal");
+                if (request.getDrawTimeZoneId() != null) gm.getManualFields().add("drawTimeZoneId");
+                if (request.getDrawTimeSlots() != null) gm.getManualFields().add("drawTimeSlots");
+            }
         }
         if (request.getDrawDays() != null) {
             if (request.getDrawDays().isEmpty()) {
@@ -174,6 +185,14 @@ public class GameModeService {
                 period.days(item.drawDays()); period.setSourceRef(item.sourceRef()); periods.add(period);
             }
             gm.getDrawScheduleHistory().clear(); gm.getDrawScheduleHistory().addAll(periods);
+        }
+        if (manual) {
+            if (request.getDisplayName() != null) GameInformationProposals.manualEdited(gm, "displayName", gm.getDisplayName());
+            if (request.getDrawDays() != null) GameInformationProposals.manualEdited(gm, "drawDays", gm.getDrawDays());
+            if (request.getDrawTimeLocal() != null) GameInformationProposals.manualEdited(gm, "drawTimeLocal", gm.getDrawTimeLocal());
+            if (request.getDrawTimeZoneId() != null) GameInformationProposals.manualEdited(gm, "drawTimeZoneId", gm.getDrawTimeZoneId());
+            if (request.getDrawTimeSlots() != null || request.getDrawDays() != null || request.getDrawTimeLocal() != null || request.getDrawTimeZoneId() != null)
+                GameInformationProposals.manualEdited(gm, "drawTimeSlots", scheduleService.slots(gm));
         }
         return ApiResponse.ok("GameMode updated", toResponse(saved), null,
                 Map.of("changes", changedFields(before, scheduleSnapshot(saved))));
@@ -388,6 +407,7 @@ public class GameModeService {
                 .lastInformationCheckAt(gm.getLastInformationCheckAt()).informationCheckError(gm.getInformationCheckError())
                 .informationCheckDetails(GameInformationCheckState.details(gm))
                 .pendingOfficialInfoJson(gm.getPendingOfficialInfoJson())
+                .manualFields(new HashSet<>(gm.getManualFields())).fieldConflicts(GameInformationProposals.responses(gm))
                 .modeKey(gm.getModeKey())
                 .displayName(gm.getDisplayName())
                 .scope(gm.getScope())
@@ -498,77 +518,146 @@ public class GameModeService {
         if (mode.getAvailableStateCodes().isEmpty()) applyAvailability(mode, _states);
     }
 
-    public ApiResponse<GameModeResponse> refreshSchedule(GetGameModeDetailRequest _request) {
-        GameMode mode = changeService.activateDueForGame(_request.getId());
+    public ApiResponse<GameModeResponse> refreshSchedule(GetGameModeDetailRequest request) {
+        GameMode mode = changeService.activateDueForGame(request.getId());
+        GameInformationProposals.expandLegacySchedule(mode);
         Map<String, Object> before = scheduleSnapshot(mode);
         String state = mode.getScope() == GameScope.MULTI_STATE ? "MULTI" : mode.getJurisdiction().getCode();
         var official = ingestionService.ingestSchedule(mode.getId(), state);
-        GameInformationCheckState.scheduleSucceeded(mode);
-        UpdateGameModeRequest update = new UpdateGameModeRequest();
-        update.setId(mode.getId());
+        var current = scheduleService.slots(mode);
+        UpdateGameModeRequest update = new UpdateGameModeRequest(); update.setId(mode.getId());
         if (official.getDrawDays() != null && !official.getDrawDays().isEmpty()) {
-            EnumSet<DrawDay> days = EnumSet.noneOf(DrawDay.class);
-            for (String day : official.getDrawDays()) {
-                try {
-                    days.add(DrawDay.valueOf(day.trim().toUpperCase(Locale.ROOT)));
-                } catch (IllegalArgumentException exception) {
-                    throw new BadRequestException("Official schedule contains an unknown draw day");
-                }
-            }
+            Set<DrawDay> days = EnumSet.noneOf(DrawDay.class);
+            for (String day : official.getDrawDays()) days.add(DrawDay.valueOf(day.toUpperCase(Locale.ROOT)));
             update.setDrawDays(days);
         }
-        update.setDrawTimeSlots(official.getDrawTimeSlots());
-        List<String> unapplied = new ArrayList<>();
-        var candidateTime = official.getDrawTimeLocal() == null ? mode.getDrawTimeLocal() : official.getDrawTimeLocal();
-        var candidateZone = official.getDrawTimeZoneId() == null ? mode.getDrawTimeZoneId() : official.getDrawTimeZoneId();
-        if (candidateTime != null && candidateZone != null && !candidateZone.isBlank()) {
-            update.setDrawTimeLocal(official.getDrawTimeLocal());
-            update.setDrawTimeZoneId(official.getDrawTimeZoneId());
-        } else {
-            if (official.getDrawTimeLocal() != null) unapplied.add("drawTimeLocal");
-            if (official.getDrawTimeZoneId() != null) unapplied.add("drawTimeZoneId");
+        update.setDrawTimeLocal(official.getDrawTimeLocal()); update.setDrawTimeZoneId(official.getDrawTimeZoneId());
+        var incoming = official.getDrawTimeSlots();
+        if (incoming != null && incoming.size() == 1 && DrawTimeSlot.DEFAULT.equals(incoming.get(0).slotKey())) {
+            var only = incoming.get(0);
+            if (update.getDrawDays() == null && only.drawDays() != null && !only.drawDays().isEmpty()) update.setDrawDays(only.drawDays());
+            if (update.getDrawTimeLocal() == null) update.setDrawTimeLocal(only.drawTimeLocal());
+            if (update.getDrawTimeZoneId() == null) update.setDrawTimeZoneId(only.drawTimeZoneId());
         }
-        if (mode.getManualFields().contains("schedule")) {
-            List<DrawTimeSlotDto> savedSlots = scheduleService.slots(mode);
-            List<DrawTimeSlotDto> proposedSlots = savedSlots;
-            boolean completeComparison = false;
-            if (update.getDrawTimeSlots() != null && !update.getDrawTimeSlots().isEmpty()) {
-                proposedSlots = update.getDrawTimeSlots();
-                completeComparison = proposedSlots.stream().allMatch(slot -> slot.drawDays() != null && !slot.drawDays().isEmpty()
-                        && slot.drawTimeLocal() != null && slot.drawTimeZoneId() != null);
-            } else if (savedSlots.size() == 1 && DrawTimeSlot.DEFAULT.equals(savedSlots.get(0).slotKey())) {
-                DrawTimeSlotDto saved = savedSlots.get(0);
-                completeComparison = update.getDrawDays() != null && update.getDrawTimeLocal() != null && update.getDrawTimeZoneId() != null;
-                proposedSlots = List.of(new DrawTimeSlotDto(saved.slotKey(), saved.label(),
+        Set<String> providedFields = new HashSet<>();
+        if (update.getDrawDays() != null || incoming != null && !incoming.isEmpty() && incoming.stream().allMatch(slot -> slot.drawDays() != null && !slot.drawDays().isEmpty())) providedFields.add("drawDays");
+        if (update.getDrawTimeLocal() != null || incoming != null && !incoming.isEmpty() && incoming.stream().allMatch(slot -> slot.drawTimeLocal() != null)) providedFields.add("drawTimeLocal");
+        if (update.getDrawTimeZoneId() != null || incoming != null && !incoming.isEmpty() && incoming.stream().allMatch(slot -> slot.drawTimeZoneId() != null)) providedFields.add("drawTimeZoneId");
+        if (mode.getManualFields().contains("drawTimeSlots")) {
+            List<DrawTimeSlotDto> proposal = incoming;
+            if ((proposal == null || proposal.isEmpty()) && current.size() == 1) {
+                var saved = current.get(0);
+                proposal = List.of(new DrawTimeSlotDto(saved.slotKey(), saved.label(),
                         update.getDrawDays() == null ? saved.drawDays() : update.getDrawDays(),
                         update.getDrawTimeLocal() == null ? saved.drawTimeLocal() : update.getDrawTimeLocal(),
                         update.getDrawTimeZoneId() == null ? saved.drawTimeZoneId() : update.getDrawTimeZoneId()));
-            } else {
-                if (update.getDrawDays() != null) unapplied.add("drawDays");
-                if (update.getDrawTimeLocal() != null) unapplied.add("drawTimeLocal");
-                if (update.getDrawTimeZoneId() != null) unapplied.add("drawTimeZoneId");
             }
-            boolean conflict = GameInformationProposals.recordSchedule(mode, savedSlots, proposedSlots, completeComparison);
-            Map<String, Object> metadata = new LinkedHashMap<>();
-            metadata.put("manualOverrideRetained", true); metadata.put("scheduleConflict", conflict);
-            metadata.put("scheduleComparisonComplete", completeComparison);
-            metadata.put("ingestion", official.getMeta());
-            if (!unapplied.isEmpty()) metadata.put("unappliedFields", unapplied.stream().distinct().toList());
-            return ApiResponse.ok("Official schedule retrieved; manual schedule retained", toResponse(mode), null,
-                    metadata);
+            if (proposal != null && !proposal.isEmpty()) GameInformationProposals.record(mode, "drawTimeSlots", current,
+                    mergeSlots(current, proposal, Set.of()), incoming != null && incoming.stream().allMatch(this::completeSlot));
+            GameInformationProposals.annotate(mode, "drawTimeSlots", Map.of("providedFields", providedFields));
+            update.setDrawDays(null); update.setDrawTimeLocal(null); update.setDrawTimeZoneId(null);
+        } else {
+            if (protectedField(mode, "drawDays", mode.getDrawDays(), update.getDrawDays())) update.setDrawDays(null);
+            if (protectedField(mode, "drawTimeLocal", mode.getDrawTimeLocal(), update.getDrawTimeLocal())) update.setDrawTimeLocal(null);
+            if (protectedField(mode, "drawTimeZoneId", mode.getDrawTimeZoneId(), update.getDrawTimeZoneId())) update.setDrawTimeZoneId(null);
+            if (incoming != null && !incoming.isEmpty()) {
+                var merged = mergeSlots(current, incoming, mode.getManualFields());
+                if (merged.stream().allMatch(this::completeSlot)) update.setDrawTimeSlots(merged);
+                else {
+                    GameInformationProposals.record(mode, "drawTimeSlots", current, merged, false);
+                    GameInformationProposals.annotate(mode, "drawTimeSlots", Map.of("providedFields", providedFields));
+                }
+            }
         }
-        ApiResponse<GameModeResponse> response = applyUpdate(update, false);
+        var time = update.getDrawTimeLocal() == null ? mode.getDrawTimeLocal() : update.getDrawTimeLocal();
+        var zone = update.getDrawTimeZoneId() == null ? mode.getDrawTimeZoneId() : update.getDrawTimeZoneId();
+        if (time == null || zone == null) { update.setDrawTimeLocal(null); update.setDrawTimeZoneId(null); }
+        gameModeRepository.flush();
+        ApiResponse<GameModeResponse> result = applyUpdate(update, false);
         GameInformationCheckState.scheduleSucceeded(mode);
-        GameInformationProposals.clear(mode, "schedule");
-        response.setData(toResponse(mode));
-        Map<String, Object> metadata = new LinkedHashMap<>(response.getMeta() == null ? Map.of() : response.getMeta());
-        metadata.put("ingestion", official.getMeta());
-        if (!unapplied.isEmpty()) metadata.put("unappliedFields", unapplied);
-        response.setMeta(metadata);
         changeService.recordInformationChange(mode, changedFields(before, scheduleSnapshot(mode)));
-        return response;
+        result.setData(toResponse(mode));
+        Map<String, Object> meta = new LinkedHashMap<>(result.getMeta() == null ? Map.of() : result.getMeta());
+        meta.put("ingestion", official.getMeta()); meta.put("fieldConflicts", GameInformationProposals.responses(mode));
+        result.setMeta(meta); return result;
     }
 
+    private boolean protectedField(GameMode mode, String field, Object current, Object official) {
+        if (official == null || !mode.getManualFields().contains(field)) return false;
+        if (current == null) { mode.getManualFields().remove(field); return false; }
+        GameInformationProposals.record(mode, field, current, official); return true;
+    }
+
+    private boolean completeSlot(DrawTimeSlotDto slot) {
+        return slot.drawDays() != null && !slot.drawDays().isEmpty() && slot.drawTimeLocal() != null && slot.drawTimeZoneId() != null;
+    }
+
+    private List<DrawTimeSlotDto> mergeSlots(List<DrawTimeSlotDto> current, List<DrawTimeSlotDto> incoming, Set<String> manual) {
+        Map<String, DrawTimeSlotDto> result = new LinkedHashMap<>();
+        current.forEach(slot -> result.put(slot.slotKey(), slot));
+        for (var slot : incoming) {
+            var saved = result.get(slot.slotKey());
+            if (saved == null) { result.put(slot.slotKey(), slot); continue; }
+            result.put(slot.slotKey(), new DrawTimeSlotDto(slot.slotKey(), slot.label() == null ? saved.label() : slot.label(),
+                    manual.contains("drawDays") || slot.drawDays() == null || slot.drawDays().isEmpty() ? saved.drawDays() : slot.drawDays(),
+                    manual.contains("drawTimeLocal") || slot.drawTimeLocal() == null ? saved.drawTimeLocal() : slot.drawTimeLocal(),
+                    manual.contains("drawTimeZoneId") || slot.drawTimeZoneId() == null ? saved.drawTimeZoneId() : slot.drawTimeZoneId()));
+        }
+        return new ArrayList<>(result.values());
+    }
+
+    public ApiResponse<List<com.lotteryapp.lottery.dto.gamemode.response.GameFieldConflictResponse>> fieldConflicts(GetGameFieldConflictsRequest request) {
+        GameMode mode = changeService.activateDueForGame(request.gameModeId()); GameInformationProposals.expandLegacySchedule(mode);
+        var rows = GameInformationProposals.responses(mode).stream()
+                .filter(row -> !Boolean.TRUE.equals(request.pendingOnly()) || row.promptEligible()).toList();
+        return ApiResponse.ok("Game-field conflicts loaded", rows);
+    }
+
+    public ApiResponse<?> claimFieldPrompt(GameFieldConflictRequest request) {
+        GameMode mode = changeService.activateDueForGame(request.gameModeId()); GameInformationProposals.expandLegacySchedule(mode);
+        boolean show = GameInformationProposals.claim(mode, request.field(), request.expectedRevision());
+        return ApiResponse.ok("Game-field prompt state saved", GameInformationProposals.responses(mode), null, Map.of("showPrompt", show));
+    }
+
+    public ApiResponse<?> resolveFieldConflict(GameFieldConflictRequest request) {
+        if (request.resolution() == null) throw new BadRequestException("resolution is required");
+        GameMode mode = changeService.activateDueForGame(request.gameModeId()); mode.requireAvailable();
+        GameInformationProposals.expandLegacySchedule(mode);
+        var proposal = GameInformationProposals.require(mode, request.field(), request.expectedRevision());
+        if (request.resolution() != GameFieldConflictRequest.Resolution.OFFICIAL) {
+            GameInformationProposals.retain(mode, request.field(), request.resolution() == GameFieldConflictRequest.Resolution.MANUAL
+                    ? com.lotteryapp.lottery.domain.draw.ConflictDecision.KEEP_MANUAL : com.lotteryapp.lottery.domain.draw.ConflictDecision.DISMISSED,
+                    request.expectedRevision());
+            return ApiResponse.ok("Manual game-field choice retained", toResponse(mode));
+        }
+        if (Set.of("rules", "formatStartDate").contains(request.field())) return rulesService.resolveOfficialConflict(request);
+        Object value = proposal.get("official");
+        UpdateGameModeRequest update = new UpdateGameModeRequest(); update.setId(mode.getId());
+        switch (request.field()) {
+            case "displayName" -> update.setDisplayName(value.toString());
+            case "drawDays" -> {
+                Set<DrawDay> days = EnumSet.noneOf(DrawDay.class);
+                for (Object item : (Collection<?>) value) days.add(DrawDay.valueOf(item.toString())); update.setDrawDays(days);
+            }
+            case "drawTimeLocal" -> update.setDrawTimeLocal(java.time.LocalTime.parse(value.toString()));
+            case "drawTimeZoneId" -> update.setDrawTimeZoneId(value.toString());
+            case "drawTimeSlots" -> {
+                var slots = mergeSlots(scheduleService.slots(mode), GameInformationProposals.slots(value), mode.getManualFields());
+                if (!slots.stream().allMatch(this::completeSlot)) throw new BadRequestException("The retained official schedule is incomplete; configure missing fields first");
+                update.setDrawTimeSlots(slots);
+            }
+            default -> throw new BadRequestException("Unsupported game-field conflict: " + request.field());
+        }
+        gameModeRepository.flush();
+        var result = applyUpdate(update, false);
+        mode.getManualFields().remove(request.field()); GameInformationProposals.clear(mode, request.field());
+        if (request.field().equals("drawTimeSlots") && !Boolean.TRUE.equals(proposal.get("complete"))) {
+            var provided = proposal.get("providedFields") instanceof Collection<?> values ? values : List.of();
+            for (String field : List.of("drawDays", "drawTimeLocal", "drawTimeZoneId"))
+                if (!provided.contains(field)) mode.getManualFields().add(field);
+        }
+        result.setData(toResponse(mode)); return result;
+    }
     private Map<String, Object> scheduleSnapshot(GameMode _mode) {
         Map<String, Object> snapshot = new LinkedHashMap<>();
         snapshot.put("displayName", _mode.getDisplayName());

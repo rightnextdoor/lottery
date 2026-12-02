@@ -33,6 +33,20 @@ public class RuleChangeService {
         GameMode mode = gameModeRepository.findLockedById(_gameModeId)
                 .orElseThrow(() -> new NotFoundException("GameMode not found"));
         entityManager.refresh(mode, LockModeType.PESSIMISTIC_WRITE);
+        if (!mode.isConflictPolicyInitialized()) {
+            GameInformationProposals.expandLegacySchedule(mode);
+            if (mode.getRules() != null && mode.getRules().getFormatStartDateEvidenceJson() != null) {
+                var evidence = mapper.readTree(mode.getRules().getFormatStartDateEvidenceJson());
+                if (evidence.has("basis") && "MANUAL_ENTRY".equals(evidence.get("basis").asText())) mode.getManualFields().add("formatStartDate");
+            }
+            var history = changeRepository.findByGameModeIdOrderByCreatedAtDesc(mode.getId());
+            history.stream().filter(change -> change.getKind() == RuleChange.Kind.FORMAT && change.getStatus() == RuleChange.Status.APPLIED)
+                    .findFirst().filter(change -> !change.isOfficial()).ifPresent(change -> {
+                        var difference = mapper.readTree(change.getDifferencesJson());
+                        if (difference.propertyNames().stream().anyMatch(field -> !field.equals("formatStartDate"))) mode.getManualFields().add("rules");
+                    });
+            mode.setConflictPolicyInitialized(true);
+        }
         activateDue(mode);
         return mode;
     }
@@ -69,6 +83,16 @@ public class RuleChangeService {
                 _mode.setRules(new Rules());
             }
             next.applyTo(_mode.getRules());
+            if (change.isOfficial()) {
+                Set<String> officialFields = change.getOfficialFieldsJson() == null ? Set.of("rules", "formatStartDate")
+                        : mapper.readValue(change.getOfficialFieldsJson(), new TypeReference<Set<String>>() {});
+                for (String field : officialFields) { _mode.getManualFields().remove(field); GameInformationProposals.clear(_mode, field); }
+                if (change.isManualStartDateOverride()) _mode.getManualFields().add("formatStartDate");
+            } else {
+                _mode.getManualFields().addAll(Set.of("rules", "formatStartDate"));
+                GameInformationProposals.manualEdited(_mode, "rules", next);
+                GameInformationProposals.manualEdited(_mode, "formatStartDate", next.formatStartDate());
+            }
             _mode.getRules().setFormatStartDateSourceId(null);
             _mode.getRules().setFormatStartDateEvidenceJson(null);
             _mode.setFormatVersion(_mode.getFormatVersion() + 1);
@@ -90,11 +114,23 @@ public class RuleChangeService {
 
     @Transactional
     public RuleChange schedule(GameMode _mode, RulesDefinition _next, boolean _official) {
+        return schedule(_mode, _next, _official, null);
+    }
+
+    @Transactional
+    public RuleChange schedule(GameMode _mode, RulesDefinition _next, boolean _official, Set<String> _officialFields) {
         for (RuleChange pending : changeRepository.findByGameModeIdAndStatusOrderByEffectiveDateAsc(
                 _mode.getId(), RuleChange.Status.PENDING)) {
             if (pending.getBaseFormatVersion() == _mode.getFormatVersion()
                     && decode(pending.getDefinitionJson(), RulesDefinition.class).snapshot().equals(_next.snapshot())
                     && pending.isOfficial() == _official) {
+                if (_official && pending.getOfficialFieldsJson() != null) {
+                    if (_officialFields == null) pending.setOfficialFieldsJson(null);
+                    else {
+                        var fields = mapper.readValue(pending.getOfficialFieldsJson(), new TypeReference<Set<String>>() {});
+                        fields.addAll(_officialFields); pending.setOfficialFieldsJson(encode(fields));
+                    }
+                }
                 activateDue(_mode);
                 return pending;
             }
@@ -104,6 +140,7 @@ public class RuleChangeService {
         change.setGameMode(_mode);
         change.setEffectiveDate(_next.formatStartDate());
         change.setOfficial(_official);
+        change.setOfficialFieldsJson(_officialFields == null ? null : encode(_officialFields));
         change.setBaseFormatVersion(_mode.getFormatVersion());
         change.setDefinitionJson(encode(_next));
         change.setDifferencesJson(encode(_next.differences(_mode.getRules() == null

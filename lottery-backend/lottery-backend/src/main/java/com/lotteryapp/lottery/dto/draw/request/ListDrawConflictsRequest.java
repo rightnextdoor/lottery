@@ -10,4 +10,5 @@ public class ListDrawConflictsRequest {
     private Integer pageNumber;
     private Integer pageSize;
     private String sort;
+    private Boolean pendingOnly;
 }

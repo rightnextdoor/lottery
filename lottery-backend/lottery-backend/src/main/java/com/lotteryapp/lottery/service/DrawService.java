@@ -206,6 +206,7 @@ public class DrawService {
 
         int missing = estimateMissingDrawCount(mode, latestStored, latestExpected);
         long conflicts = drawConflictRepository.countByGameModeId(mode.getId());
+        long unresolved = drawConflictRepository.countByGameModeIdAndDecisionAndAcknowledgedFalse(mode.getId(), ConflictDecision.UNRESOLVED);
 
         GameModeStatus status = (missing == 0) ? GameModeStatus.UP_TO_DATE : GameModeStatus.OUT_OF_DATE;
 
@@ -219,6 +220,8 @@ public class DrawService {
                         ? null : scheduleService.latestExpected(mode).drawSlot())
                 .missingDrawCountEstimate(missing)
                 .conflictCount(conflicts)
+                .unresolvedConflictCount(unresolved).retainedManualConflictCount(conflicts - unresolved)
+                .promptEligibleConflictCount(unresolved)
                 .build();
 
         return ApiResponse.ok("Draw sync status loaded", resp);
@@ -355,7 +358,10 @@ public class DrawService {
 
         Pageable pageable = PageRequest.of(pageNumber, pageSize, Sort.by(Sort.Order.desc("drawDate")));
 
-        Page<DrawConflict> page = drawConflictRepository.findByGameModeIdOrderByDrawDateDesc(request.getGameModeId(), pageable);
+        Page<DrawConflict> page = Boolean.TRUE.equals(request.getPendingOnly())
+                ? drawConflictRepository.findByGameModeIdAndDecisionAndAcknowledgedFalseOrderByDrawDateDesc(
+                        request.getGameModeId(), ConflictDecision.UNRESOLVED, pageable)
+                : drawConflictRepository.findByGameModeIdOrderByDrawDateDesc(request.getGameModeId(), pageable);
 
         List<DrawConflictResponse> items = page.getContent().stream()
                 .map(this::toConflictResponse)
@@ -384,13 +390,29 @@ public class DrawService {
             throw new BadRequestException("conflictId is required");
         }
 
-        DrawConflict conflict = drawConflictRepository.findById(request.getConflictId())
-                .orElseThrow(() -> new NotFoundException("Conflict not found"));
-
+        DrawConflict conflict = lockedConflict(request.getConflictId(), request.getExpectedRevision());
         conflict.setAcknowledged(true);
+        if (conflict.effectiveDecision() != ConflictDecision.KEEP_MANUAL) conflict.setDecision(ConflictDecision.DISMISSED);
         drawConflictRepository.save(conflict);
 
         return ApiResponse.ok("Conflict acknowledged", null);
+    }
+
+    public ApiResponse<DrawConflictResponse> claimConflictPrompt(AcknowledgeDrawConflictRequest request) {
+        DrawConflict conflict = lockedConflict(request.getConflictId(), request.getExpectedRevision());
+        boolean show = conflict.promptEligible();
+        if (show) { conflict.setAcknowledged(true); conflict.setDecision(ConflictDecision.DISMISSED); }
+        return ApiResponse.ok("Conflict prompt state saved", toConflictResponse(conflict), null, Map.of("showPrompt", show));
+    }
+
+    private DrawConflict lockedConflict(Long id, Long expectedRevision) {
+        Long gameId = drawConflictRepository.findGameModeIdForConflict(id).orElseThrow(() -> new NotFoundException("Conflict not found"));
+        requireMode(gameId);
+        DrawConflict conflict = drawConflictRepository.findById(id).orElseThrow(() -> new NotFoundException("Conflict not found"));
+        if (expectedRevision != null && expectedRevision != conflict.getRevision())
+            throw new BadRequestException("Conflict changed; reload both versions before choosing", "CONFLICT_CHANGED",
+                    Map.of("conflictId", id, "currentRevision", conflict.getRevision()));
+        return conflict;
     }
 
     @Transactional
@@ -399,8 +421,7 @@ public class DrawService {
             throw new BadRequestException("conflictId and resolution are required");
         }
 
-        DrawConflict conflict = drawConflictRepository.findById(request.getConflictId())
-                .orElseThrow(() -> new NotFoundException("Conflict not found"));
+        DrawConflict conflict = lockedConflict(request.getConflictId(), request.getExpectedRevision());
 
         DrawResult draw = conflict.getDrawResult();
 
@@ -410,6 +431,7 @@ public class DrawService {
         List<Integer> officialR = readIntList(conflict.getOfficialRedJson());
 
         if (request.getResolution() == ResolveDrawConflictRequest.Resolution.OFFICIAL) {
+            validateNumbers(draw.getGameMode(), officialW, officialR);
             draw.setActiveValuesChanged(!sameNumbers(draw.getGameMode(), picksToList(draw, "WHITE"), picksToList(draw, "RED"), officialW, officialR));
             draw.setOrigin(DrawOrigin.OFFICIAL);
             replacePicks(draw, officialW, officialR);
@@ -419,8 +441,10 @@ public class DrawService {
             onDrawActiveForNumberBalls(saved.getGameMode(), List.of(saved));
 
             updateGameModeWinningSnapshotIfLatest(saved.getGameMode(), saved, officialW, officialR);
+            drawConflictRepository.delete(conflict);
         } else {
             draw.setOrigin(DrawOrigin.MANUAL);
+            conflict.setDecision(ConflictDecision.KEEP_MANUAL); conflict.setAcknowledged(true);
 
             DrawResult saved = drawResultRepository.save(draw);
 
@@ -428,9 +452,6 @@ public class DrawService {
 
             updateGameModeWinningSnapshotIfLatest(saved.getGameMode(), saved, manualW, manualR);
         }
-
-        // Hard delete conflict row after resolution
-        drawConflictRepository.delete(conflict);
 
         return ApiResponse.ok("Conflict resolved", null);
     }
@@ -481,8 +502,11 @@ public class DrawService {
         if (plan.kind() == com.lotteryapp.lottery.domain.history.SynchronizationJob.Kind.PUBLICATION && existing.isPresent()) return;
         boolean added = existing.isEmpty();
         DrawResult saved = saveOfficialFromIngestion(mode, incoming);
-        if (saved.getOrigin() == DrawOrigin.MANUAL && drawConflictRepository.findByDrawResultId(saved.getId()).isPresent())
-            job.setConflicted(job.getConflicted() + 1);
+        var conflict = drawConflictRepository.findByDrawResultId(saved.getId());
+        if (saved.getOrigin() == DrawOrigin.MANUAL && conflict.isPresent()) {
+            if (conflict.get().effectiveDecision() == ConflictDecision.UNRESOLVED) job.setConflicted(job.getConflicted() + 1);
+            else job.setUnchanged(job.getUnchanged() + 1);
+        }
         else if (added) job.setAdded(job.getAdded() + 1);
         else if (saved.isActiveValuesChanged()) job.setCorrected(job.getCorrected() + 1);
         else job.setUnchanged(job.getUnchanged() + 1);
@@ -559,10 +583,13 @@ public class DrawService {
             List<Integer> manualW = picksToList(draw, "WHITE");
             List<Integer> manualR = picksToList(draw, "RED");
 
-            if (!sameNumbers(mode, manualW, manualR, officialW, officialR)) {
+            var retained = drawConflictRepository.findByDrawResultId(draw.getId());
+            boolean keepManual = retained.isPresent() && retained.get().effectiveDecision() != ConflictDecision.UNRESOLVED;
+            if (keepManual || !sameNumbers(mode, manualW, manualR, officialW, officialR)) {
                 createOrUpdateConflict(mode, draw, manualW, manualR, officialW, officialR);
                 return draw; // keep manual active
             }
+            retained.ifPresent(drawConflictRepository::delete);
         }
 
         boolean changed = draw.getId() == null || !sameNumbers(mode,
@@ -656,6 +683,11 @@ public class DrawService {
         // If user edits the manual numbers, keep the conflict row and update the manual snapshot.
         if (savedDraw.getOrigin() == DrawOrigin.MANUAL && existingConflictOpt.isPresent()) {
             DrawConflict c = existingConflictOpt.get();
+            if (sameNumbers(mode, manualW, manualR, readIntList(c.getOfficialWhiteJson()), readIntList(c.getOfficialRedJson()))) {
+                savedDraw.setOrigin(DrawOrigin.OFFICIAL); drawConflictRepository.delete(c); return;
+            }
+            boolean edited = !sameNumbers(mode, manualW, manualR, readIntList(c.getManualWhiteJson()), readIntList(c.getManualRedJson()));
+            if (edited) { c.setRevision(c.getRevision() + 1); c.setDecision(ConflictDecision.UNRESOLVED); c.setAcknowledged(false); }
             c.setManualWhiteJson(writeJson(manualW));
             c.setManualRedJson(writeJson(manualR));
             drawConflictRepository.save(c);
@@ -670,12 +702,18 @@ public class DrawService {
                         .drawDate(draw.getDrawDate())
                         .build());
 
+        if (conflict.getId() != null && (!sameNumbers(mode, manualW, manualR,
+                readIntList(conflict.getManualWhiteJson()), readIntList(conflict.getManualRedJson()))
+                || !sameNumbers(mode, officialW, officialR, readIntList(conflict.getOfficialWhiteJson()), readIntList(conflict.getOfficialRedJson()))))
+            conflict.setRevision(conflict.getRevision() + 1);
+        if (conflict.isAcknowledged() && conflict.getDecision() == ConflictDecision.UNRESOLVED)
+            conflict.setDecision(ConflictDecision.DISMISSED);
+
         conflict.setManualWhiteJson(writeJson(manualW));
         conflict.setManualRedJson(writeJson(manualR));
         conflict.setOfficialWhiteJson(writeJson(officialW));
         conflict.setOfficialRedJson(writeJson(officialR));
 
-        // If new official arrives later, re-surface conflict (optional); for now keep ack state.
         drawConflictRepository.save(conflict);
     }
 
@@ -732,6 +770,10 @@ public class DrawService {
                 .hasConflict(conflict != null)
                 .conflictId(conflict == null ? null : conflict.getId())
                 .conflictAcknowledged(conflict != null && conflict.isAcknowledged())
+                .conflictDecision(conflict == null ? null : conflict.effectiveDecision())
+                .conflictRevision(conflict == null ? null : conflict.getRevision())
+                .conflictResolved(conflict != null && conflict.effectiveDecision() != ConflictDecision.UNRESOLVED)
+                .conflictPromptEligible(conflict != null && conflict.promptEligible()).canUseOfficial(conflict != null)
                 .build();
     }
 
@@ -746,6 +788,8 @@ public class DrawService {
                 .officialWhite(readIntList(c.getOfficialWhiteJson()))
                 .officialRed(readIntList(c.getOfficialRedJson()))
                 .acknowledged(c.isAcknowledged())
+                .decision(c.effectiveDecision()).revision(c.getRevision())
+                .resolved(c.effectiveDecision() != ConflictDecision.UNRESOLVED).promptEligible(c.promptEligible()).canUseOfficial(true)
                 .build();
     }
 
@@ -939,6 +983,7 @@ public class DrawService {
                 .lastInformationCheckAt(m.getLastInformationCheckAt()).informationCheckError(m.getInformationCheckError())
                 .informationCheckDetails(GameInformationCheckState.details(m))
                 .pendingOfficialInfoJson(m.getPendingOfficialInfoJson())
+                .manualFields(new HashSet<>(m.getManualFields())).fieldConflicts(GameInformationProposals.responses(m))
                 .modeKey(m.getModeKey())
                 .displayName(m.getDisplayName())
                 .scope(m.getScope())

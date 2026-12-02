@@ -5,5 +5,6 @@ import lombok.*;
 
 @Getter @Setter @NoArgsConstructor @AllArgsConstructor @Builder
 public class AcknowledgeDrawConflictRequest {
+    private Long expectedRevision;
     @NotNull private Long conflictId;
 }

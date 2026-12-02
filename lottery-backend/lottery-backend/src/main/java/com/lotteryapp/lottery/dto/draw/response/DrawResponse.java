@@ -20,6 +20,11 @@ public class DrawResponse {
     private boolean hasConflict;
     private Long conflictId;
     private boolean conflictAcknowledged;
+    private com.lotteryapp.lottery.domain.draw.ConflictDecision conflictDecision;
+    private Long conflictRevision;
+    private boolean conflictResolved;
+    private boolean conflictPromptEligible;
+    private boolean canUseOfficial;
     private String drawSlot;
     private java.time.LocalTime drawTimeLocal;
     private String drawTimeZoneId;

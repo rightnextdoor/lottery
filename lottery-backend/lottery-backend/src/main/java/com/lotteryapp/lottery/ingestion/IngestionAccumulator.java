@@ -19,7 +19,7 @@ final class IngestionAccumulator {
     private final Map<String, Object> fieldSources = new LinkedHashMap<>();
     private final Map<String, Object> fieldEvidence = new LinkedHashMap<>();
     private final Map<String, Object> metadata = new LinkedHashMap<>();
-    private static final Set<String> CONTEXT_FIELDS = Set.of("class", "gameModeId", "stateCode", "sourceId", "fetchedAt", "meta");
+    private static final Set<String> CONTEXT_FIELDS = Set.of("class", "gameModeId", "stateCode", "sourceId", "fetchedAt", "meta", "confirmedFormatChange");
     private Long firstSource;
     private boolean authoritativeStateCatalog;
     private final Set<String> discontinuedGameKeys = new LinkedHashSet<>();
@@ -52,7 +52,19 @@ final class IngestionAccumulator {
 
     void add(ExtractionResult result, Long sourceId) {
         if (firstSource == null && result.hasData()) firstSource = sourceId;
-        if (result.getRules() != null) merge(rules, result.getRules(), sourceId);
+        if (result.getRules() != null) {
+            merge(rules, result.getRules(), sourceId);
+            var input = result.getRules();
+            if (Boolean.TRUE.equals(input.getConfirmedFormatChange()) && input.getFormatStartDate() != null) {
+                List<String> required = new ArrayList<>(List.of("formatStartDate", "whiteMin", "whiteMax", "whitePickCount",
+                        "whiteOrdered", "whiteAllowRepeats", "redPickCount"));
+                if (input.getRedPickCount() != null && input.getRedPickCount() > 0)
+                    required.addAll(List.of("redMin", "redMax", "redOrdered", "redAllowRepeats"));
+                if (required.stream().allMatch(field -> Objects.equals(fieldSources.get(field), sourceId))) {
+                    rules.setConfirmedFormatChange(true); fieldSources.put("confirmedFormatChange", sourceId);
+                }
+            }
+        }
         if (result.getSchedule() != null) merge(schedule, result.getSchedule(), sourceId);
         if (result.getCatalog() != null && result.getCatalog().getGames() != null)
             for (var game : result.getCatalog().getGames()) games.putIfAbsent(game.getGameKey(), game);

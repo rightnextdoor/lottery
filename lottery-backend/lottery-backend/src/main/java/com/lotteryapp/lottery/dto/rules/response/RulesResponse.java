@@ -38,4 +38,7 @@ public class RulesResponse {
 
     private long formatVersion;
     private boolean winningConditionsAvailable;
+    private String origin;
+    private Set<String> manualFields;
+    private List<com.lotteryapp.lottery.dto.gamemode.response.GameFieldConflictResponse> fieldConflicts;
 }

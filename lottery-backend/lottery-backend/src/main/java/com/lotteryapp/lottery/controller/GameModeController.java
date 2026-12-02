@@ -72,6 +72,21 @@ public class GameModeController {
         return gameModeService.update(request);
     }
 
+    @PostMapping("/conflicts/list")
+    public ApiResponse<?> conflicts(@Valid @RequestBody GetGameFieldConflictsRequest request) {
+        return gameModeService.fieldConflicts(request);
+    }
+
+    @PostMapping("/conflicts/claim-prompt")
+    public ApiResponse<?> claimPrompt(@Valid @RequestBody GameFieldConflictRequest request) {
+        return gameModeService.claimFieldPrompt(request);
+    }
+
+    @PostMapping("/conflicts/resolve")
+    public ApiResponse<?> resolveConflict(@Valid @RequestBody GameFieldConflictRequest request) {
+        return gameModeService.resolveFieldConflict(request);
+    }
+
     @PostMapping("/delete")
     public ApiResponse<Void> delete(@Valid @RequestBody DeleteGameModeRequest request) {
         return gameModeService.delete(request);

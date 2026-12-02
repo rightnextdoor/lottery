@@ -120,6 +120,8 @@ public class StructuredDataAdapter implements SourceAdapter {
             JsonNode node = root.has("rules") ? root.get("rules") : root;
             IngestedRules rules = new IngestedRules();
             rules.setFormatStartDate(ExtractedValues.date(text(node, "formatStartDate", "effectiveDate")));
+            if (node.has("confirmedFormatChange") && node.get("confirmedFormatChange").isBoolean())
+                rules.setConfirmedFormatChange(node.get("confirmedFormatChange").asBoolean());
             rules.setWhiteMin(number(node, "whiteMin")); rules.setWhiteMax(number(node, "whiteMax"));
             rules.setWhitePickCount(number(node, "whitePickCount"));
             rules.setRedMin(number(node, "redMin")); rules.setRedMax(number(node, "redMax"));
