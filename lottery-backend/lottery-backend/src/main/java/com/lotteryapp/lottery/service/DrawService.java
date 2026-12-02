@@ -310,14 +310,12 @@ public class DrawService {
 
         if (differsFromPriorOfficial) {
             draw.setOrigin(DrawOrigin.MANUAL);
-            draw.getPicks().clear();
-            addPicks(draw, request.getWhiteNumbers(), request.getRedNumbers());
+            replacePicks(draw, request.getWhiteNumbers(), request.getRedNumbers());
         } else if (priorOrigin == DrawOrigin.OFFICIAL) {
             // Manual numbers match official: keep OFFICIAL active and do not overwrite picks.
         } else {
             draw.setOrigin(DrawOrigin.MANUAL);
-            draw.getPicks().clear();
-            addPicks(draw, request.getWhiteNumbers(), request.getRedNumbers());
+            replacePicks(draw, request.getWhiteNumbers(), request.getRedNumbers());
         }
 
         DrawResult saved = drawResultRepository.save(draw);
@@ -414,8 +412,7 @@ public class DrawService {
         if (request.getResolution() == ResolveDrawConflictRequest.Resolution.OFFICIAL) {
             draw.setActiveValuesChanged(!sameNumbers(draw.getGameMode(), picksToList(draw, "WHITE"), picksToList(draw, "RED"), officialW, officialR));
             draw.setOrigin(DrawOrigin.OFFICIAL);
-            draw.getPicks().clear();
-            addPicks(draw, officialW, officialR);
+            replacePicks(draw, officialW, officialR);
 
             DrawResult saved = drawResultRepository.save(draw);
 
@@ -682,40 +679,12 @@ public class DrawService {
         drawConflictRepository.save(conflict);
     }
 
-    private void addPicks(DrawResult draw, List<Integer> white, List<Integer> red) {
-        int pos = 1;
-        if (white != null) {
-            for (Integer n : white) {
-                if (n == null) continue;
-                draw.getPicks().add(DrawPick.builder()
-                        .drawResult(draw)
-                        .poolType(com.lotteryapp.lottery.domain.numbers.PoolType.WHITE)
-                        .position(pos++)
-                        .numberValue(n)
-                        .build());
-            }
-        }
-
-        pos = 1;
-        if (red != null) {
-            for (Integer n : red) {
-                if (n == null) continue;
-                draw.getPicks().add(DrawPick.builder()
-                        .drawResult(draw)
-                        .poolType(com.lotteryapp.lottery.domain.numbers.PoolType.RED)
-                        .position(pos++)
-                        .numberValue(n)
-                        .build());
-            }
-        }
-    }
-
     private void replacePicks(DrawResult draw, List<Integer> white, List<Integer> red) {
         Map<String, DrawPick> existing = draw.getPicks().stream().collect(Collectors.toMap(
                 pick -> pick.getPoolType() + ":" + pick.getPosition(), pick -> pick));
         Set<String> retained = new HashSet<>();
         for (var pool : com.lotteryapp.lottery.domain.numbers.PoolType.values()) {
-            List<Integer> values = pool == com.lotteryapp.lottery.domain.numbers.PoolType.WHITE ? white : red;
+            List<Integer> values = normalize(pool == com.lotteryapp.lottery.domain.numbers.PoolType.WHITE ? white : red);
             for (int index = 0; index < values.size(); index++) {
                 int position = index + 1;
                 String key = pool + ":" + position;

@@ -46,7 +46,7 @@ spring:
 logging:
   level:
     org.springframework.security: INFO
-    org.hibernate.SQL: DEBUG
+    org.hibernate.SQL: WARN
 
 ---
 spring:
