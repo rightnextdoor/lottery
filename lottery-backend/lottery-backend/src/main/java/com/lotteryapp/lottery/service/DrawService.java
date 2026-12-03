@@ -6,13 +6,11 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lotteryapp.common.exception.BadRequestException;
 import com.lotteryapp.common.exception.NotFoundException;
-import com.lotteryapp.lottery.application.numbers.NumberBallLifecycleService;
 import com.lotteryapp.lottery.domain.draw.*;
 import com.lotteryapp.lottery.domain.gamemode.DrawDay;
 import com.lotteryapp.lottery.domain.gamemode.GameMode;
 import com.lotteryapp.lottery.domain.gamemode.GameModeStatus;
 import com.lotteryapp.lottery.domain.gamemode.GameScope;
-import com.lotteryapp.lottery.domain.numbers.NumberBall;
 import com.lotteryapp.lottery.dto.common.ApiResponse;
 import com.lotteryapp.lottery.dto.common.PageResponse;
 import com.lotteryapp.lottery.dto.draw.request.*;
@@ -47,8 +45,6 @@ public class DrawService {
     private final DrawScheduleService scheduleService;
     private final RuleChangeService changeService;
     private final jakarta.persistence.EntityManager entityManager;
-    private final NumberBallService numberBallService;
-    private final NumberBallLifecycleService numberBallLifecycleService;
     private final HistoryImportService historyImports;
     private final HistoryCoverageService historyCoverage;
     private final SynchronizationService synchronization;
@@ -62,8 +58,6 @@ public class DrawService {
             DrawResultRepository drawResultRepository,
             DrawConflictRepository drawConflictRepository,
             IngestionService ingestionService,
-            NumberBallService numberBallService,
-            NumberBallLifecycleService numberBallLifecycleService,
             DrawScheduleService scheduleService,
             RuleChangeService changeService,
             jakarta.persistence.EntityManager entityManager,
@@ -74,8 +68,6 @@ public class DrawService {
         this.drawResultRepository = drawResultRepository;
         this.drawConflictRepository = drawConflictRepository;
         this.ingestionService = ingestionService;
-        this.numberBallService = numberBallService;
-        this.numberBallLifecycleService = numberBallLifecycleService;
         this.scheduleService = scheduleService;
         this.changeService = changeService;
         this.entityManager = entityManager;
@@ -254,7 +246,7 @@ public class DrawService {
             DrawResult saved = saveOfficialFromIngestion(mode, ingested);
 
             if (saved != null && saved.getOrigin() == DrawOrigin.OFFICIAL) {
-                onDrawActiveForNumberBalls(mode, List.of(saved));
+                invalidateActiveDraws(mode, List.of(saved));
             }
 
             DrawBundleResponse bundle = DrawBundleResponse.builder()
@@ -328,7 +320,7 @@ public class DrawService {
 
         DrawResult saved = drawResultRepository.save(draw);
 
-        onDrawActiveForNumberBalls(mode, List.of(saved));
+        invalidateActiveDraws(mode, List.of(saved));
 
         createOrUpdateConflictIfOfficialDiffers(
                 mode,
@@ -443,7 +435,7 @@ public class DrawService {
 
             DrawResult saved = drawResultRepository.save(draw);
 
-            onDrawActiveForNumberBalls(saved.getGameMode(), List.of(saved));
+            invalidateActiveDraws(saved.getGameMode(), List.of(saved));
 
             updateGameModeWinningSnapshotIfLatest(saved.getGameMode(), saved, officialW, officialR);
             drawConflictRepository.delete(conflict);
@@ -453,7 +445,7 @@ public class DrawService {
 
             DrawResult saved = drawResultRepository.save(draw);
 
-            onDrawActiveForNumberBalls(saved.getGameMode(), List.of(saved));
+            invalidateActiveDraws(saved.getGameMode(), List.of(saved));
 
             updateGameModeWinningSnapshotIfLatest(saved.getGameMode(), saved, manualW, manualR);
         }
@@ -522,33 +514,14 @@ public class DrawService {
         job.setLeaseUntil(Instant.now().plusSeconds(120)); GameDataLease.renew(mode, plan.token());
     }
 
-    public void rebuildSynchronizedHistory(SynchronizationService.Plan plan) {
+    public void finishSynchronizedWrites(SynchronizationService.Plan plan) {
         GameMode mode = requireMode(plan.gameModeId());
-        var job = synchronization.lease(mode, plan);
-        if (!job.isDerivedStateDirty()) return;
-        var history = drawResultRepository.findByGameModeIdAndDrawDateBetweenOrderByDrawDateAsc(mode.getId(),
-                mode.getRules().getFormatStartDate(), LocalDate.now(RuleChangeService.zoneFor(mode))).stream()
-                .filter(draw -> draw.getFormatVersion() == mode.getFormatVersion()).toList();
-        var balls = numberBallService.getBallsByGameModeId(mode.getId());
-        if (balls.isEmpty()) { numberBallService.initializeForGameMode(mode); balls = numberBallService.getBallsByGameModeId(mode.getId()); }
-        numberBallLifecycleService.recomputeFromStoredHistory(mode, history, balls); numberBallService.saveAll(balls);
-        job.setDerivedStateDirty(false);
+        synchronization.lease(mode, plan).setDerivedStateDirty(false);
     }
 
-    public void rebuildImportedHistory(HistoryImportService.Plan plan) {
+    public void finishImportedWrites(HistoryImportService.Plan plan) {
         GameMode mode = requireMode(plan.gameModeId());
-        var job = historyImports.lease(mode, plan);
-        if (!job.isDerivedStateDirty()) return;
-        List<DrawResult> history = drawResultRepository.findByGameModeIdAndDrawDateBetweenOrderByDrawDateAsc(
-                mode.getId(), job.getRangeStart(), LocalDate.now(RuleChangeService.zoneFor(mode))).stream()
-                .filter(draw -> draw.getFormatVersion() == mode.getFormatVersion()).toList();
-        List<NumberBall> balls = numberBallService.getBallsByGameModeId(mode.getId());
-        if (balls.isEmpty()) {
-            numberBallService.initializeForGameMode(mode); balls = numberBallService.getBallsByGameModeId(mode.getId());
-        }
-        numberBallLifecycleService.recomputeFromStoredHistory(mode, history, balls);
-        numberBallService.saveAll(balls);
-        job.setDerivedStateDirty(false);
+        historyImports.lease(mode, plan).setDerivedStateDirty(false);
     }
 
     private DrawResult saveOfficialFromIngestion(GameMode mode, IngestedDraw ingested) {
@@ -805,16 +778,9 @@ public class DrawService {
     // schedule helpers
     // -----------------------------
 
-    private void onDrawActiveForNumberBalls(GameMode mode, List<DrawResult> draws) {
+    private void invalidateActiveDraws(GameMode mode, List<DrawResult> draws) {
         if (draws == null || draws.stream().noneMatch(DrawResult::isActiveValuesChanged)) return;
         tierInvalidation.acceptedChanges(mode, draws);
-        LocalDate today = LocalDate.now(RuleChangeService.zoneFor(mode));
-        List<DrawResult> history = drawResultRepository.findByGameModeIdOrderByDrawDateDesc(mode.getId(), Pageable.unpaged())
-                .stream().filter(draw -> !draw.getDrawDate().isAfter(today)
-                        && (mode.getRules().getFormatStartDate() == null || !draw.getDrawDate().isBefore(mode.getRules().getFormatStartDate()))).toList();
-        List<NumberBall> balls = numberBallService.getBallsByGameModeId(mode.getId());
-        numberBallLifecycleService.recomputeFromStoredHistory(mode, history, balls);
-        numberBallService.saveAll(balls);
         draws.forEach(draw -> draw.setActiveValuesChanged(false));
     }
 
@@ -998,8 +964,6 @@ public class DrawService {
                 .scope(m.getScope())
                 .jurisdictionCode(m.getJurisdiction() == null ? null : m.getJurisdiction().getCode())
                 .rulesId(m.getRules() == null ? null : m.getRules().getId())
-                .tierRangeStartDate(m.getTierRangeStartDate())
-                .tierRangeEndDate(m.getTierRangeEndDate())
                 .drawDays(new HashSet<>(m.getDrawDays()))
                 .nextDrawDate(computeNextDrawDate(m))
                 .drawTimeSlots(scheduleService.slots(m)).nextDraw(scheduleService.next(m))

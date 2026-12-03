@@ -100,11 +100,6 @@ public class BatchCheckerService {
                             .specNumber(specNumber)
                             .build());
 
-            // store group ids used for this spec (all tickets in spec share the same groups)
-            Ticket first = specTickets.get(0);
-            record.setWhiteGroupId(first.getWhiteGroup() == null ? null : first.getWhiteGroup().getId());
-            record.setRedGroupId(first.getRedGroup() == null ? null : first.getRedGroup().getId());
-
             record.setPctAnyHit(stats.pctAnyHit);
             record.setPctRedHit(stats.pctRedHit);
             record.setWhiteHitPctJson(writeJson(stats.whiteHitPct));

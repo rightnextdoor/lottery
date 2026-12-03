@@ -61,7 +61,7 @@ public class NumberBall {
     void prePersist() {
         if (totalCount == null) totalCount = 0;
         if (tierCount == null) tierCount = 0;
-        if (tier == null) tier = Tier.MID;
+        if (tier == null) tier = Tier.COLD;
         if (statusChange == null) statusChange = StatusChange.NONE;
     }
 }

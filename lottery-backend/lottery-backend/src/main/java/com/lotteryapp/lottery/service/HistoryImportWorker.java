@@ -98,7 +98,7 @@ public class HistoryImportWorker {
                             : "No additional applicable history was returned; inspect sources or retry manually";
                 }
             }
-            draws.rebuildImportedHistory(plan);
+            draws.finishImportedWrites(plan);
             imports.finish(plan, retryable, reason, message, details, Math.max(1, maxAttempts));
         } catch (HistoryImportLeaseLostException superseded) {
             log.info("History import superseded for game {}", id);
@@ -107,7 +107,7 @@ public class HistoryImportWorker {
             details.put("error", GameCatalogService.shortError(error));
             details.put("exceptionType", error.getClass().getSimpleName());
             try {
-                draws.rebuildImportedHistory(plan);
+                draws.finishImportedWrites(plan);
                 imports.finish(plan, temporary, temporary ? "CONNECTION_INTERRUPTED" : "IMPORT_FAILED",
                         GameCatalogService.shortError(error), details, Math.max(1, maxAttempts));
             } catch (HistoryImportLeaseLostException superseded) {

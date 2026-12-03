@@ -418,8 +418,6 @@ public class GameModeService {
                 .scope(gm.getScope())
                 .jurisdictionCode(gm.getJurisdiction() != null ? gm.getJurisdiction().getCode() : null)
                 .rulesId(gm.getRules() != null ? gm.getRules().getId() : null)
-                .tierRangeStartDate(gm.getTierRangeStartDate())
-                .tierRangeEndDate(gm.getTierRangeEndDate())
                 .drawDays(gm.getDrawDays() == null ? Collections.emptySet() : new HashSet<>(gm.getDrawDays()))
                 .nextDrawDate(next == null ? null : next.drawDate())
                 .drawTimeLocal(gm.getDrawTimeLocal())

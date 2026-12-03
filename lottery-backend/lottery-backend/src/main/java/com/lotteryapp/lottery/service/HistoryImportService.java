@@ -240,16 +240,6 @@ public class HistoryImportService {
             return result;
         });
     }
-    public void requireTierReady(Long id) {
-        LocalDate[] range = transaction(tx -> {
-            GameMode mode = games.findById(id).orElseThrow(() -> new NotFoundException("GameMode not found"));
-            return new LocalDate[] {mode.getTierRangeStartDate(), mode.getTierRangeEndDate()};
-        });
-        requireTierReady(id, range[0], range[1], null);
-    }
-    public void requireTierReady(Long id, LocalDate start, LocalDate end, String slot) {
-        requireReady(id, start, end, slot, 0);
-    }
     public void requireReady(Long id, LocalDate start, LocalDate end, String slot, int latestCount) {
         Map<String, Object> result = readiness(id, start, end, slot, latestCount);
         if (!Boolean.TRUE.equals(result.get("ready"))) throw new HistoryImportNotReadyException(result);

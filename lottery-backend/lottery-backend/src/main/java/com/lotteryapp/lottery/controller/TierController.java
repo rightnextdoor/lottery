@@ -3,8 +3,6 @@ package com.lotteryapp.lottery.controller;
 import com.lotteryapp.lottery.dto.common.ApiResponse;
 import com.lotteryapp.lottery.dto.tier.request.GetTierListRequest;
 import com.lotteryapp.lottery.dto.tier.request.GetTierMatrixRequest;
-import com.lotteryapp.lottery.dto.tier.request.UpdateTierRangeRequest;
-import com.lotteryapp.lottery.dto.tier.response.UpdateTierRangeResponse;
 import com.lotteryapp.lottery.service.TierService;
 import com.lotteryapp.lottery.service.TierConfigurationService;
 import com.lotteryapp.lottery.dto.tier.request.GetTierConfigurationRequest;
@@ -69,8 +67,4 @@ public class TierController {
         return tierService.getTierList(request);
     }
 
-    @PostMapping("/update-range")
-    public ApiResponse<UpdateTierRangeResponse> updateRange(@RequestBody UpdateTierRangeRequest request) {
-        return tierService.updateTierRange(request);
-    }
 }

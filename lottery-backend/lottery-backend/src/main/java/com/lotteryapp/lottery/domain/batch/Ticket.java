@@ -1,6 +1,5 @@
 package com.lotteryapp.lottery.domain.batch;
 
-import com.lotteryapp.lottery.domain.group.TicketGroup;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -53,13 +52,13 @@ public class Ticket {
     @Builder.Default
     private Boolean excludeLastDrawNumbers = false;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "white_group_id")
-    private TicketGroup whiteGroup;
+    @Column(name = "white_group_id")
+    private Long legacyWhiteGroupId;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "red_group_id")
-    private TicketGroup redGroup;
+    @Column(name = "red_group_id")
+    private Long legacyRedGroupId;
+
+    private Boolean favorFrequentlyDrawnNumbers;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "main_combination_id")

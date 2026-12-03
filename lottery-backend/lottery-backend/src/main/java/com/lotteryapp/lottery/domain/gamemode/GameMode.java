@@ -110,11 +110,6 @@ public class GameMode {
     @JoinColumn(name = "jurisdiction_code")
     private Jurisdiction jurisdiction;
 
-    @Column(name = "tier_range_start_date")
-    private LocalDate tierRangeStartDate;
-
-    @Column(name = "tier_range_end_date")
-    private LocalDate tierRangeEndDate;
 
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(

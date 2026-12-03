@@ -44,8 +44,6 @@ public class GameModeResponse {
 
     private Long rulesId;
 
-    private LocalDate tierRangeStartDate;
-    private LocalDate tierRangeEndDate;
 
     private Set<DrawDay> drawDays;
 

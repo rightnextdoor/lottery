@@ -88,7 +88,7 @@ public class SynchronizationWorker {
             log.info("Synchronization {} superseded", id); return;
         } catch (RuntimeException error) { failure = GameCatalogService.shortError(error); }
         try {
-            draws.rebuildSynchronizedHistory(plan);
+            draws.finishSynchronizedWrites(plan);
             synchronization.finish(plan, result, failure);
         } catch (HistoryImportLeaseLostException superseded) { log.info("Synchronization {} superseded", id); }
     }

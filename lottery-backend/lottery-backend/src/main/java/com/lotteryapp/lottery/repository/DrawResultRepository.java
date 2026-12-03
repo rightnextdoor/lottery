@@ -10,6 +10,18 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DrawResultRepository extends JpaRepository<DrawResult, Long> {
+    interface NumberUsage {
+        com.lotteryapp.lottery.domain.numbers.PoolType getPoolType();
+        Integer getNumberValue();
+        Long getOccurrences();
+        LocalDate getLastDrawnDate();
+    }
+    @Query("select p.poolType as poolType, p.numberValue as numberValue, count(p) as occurrences, "
+            + "max(d.drawDate) as lastDrawnDate from DrawResult d join d.picks p "
+            + "where d.gameMode.id = :game and d.formatVersion = :format and d.drawDate <= :through "
+            + "group by p.poolType, p.numberValue")
+    List<NumberUsage> numberUsage(Long game, long format, LocalDate through);
+
     @Query("select d.id from DrawResult d where d.gameMode.id = :game and d.formatVersion = :format "
             + "and d.drawSlot = :slot and d.drawDate between :start and :end "
             + "and (:after is null or d.drawDate > :after) order by d.drawDate")

@@ -1,92 +1,50 @@
 package com.lotteryapp.lottery.service;
 
-import com.lotteryapp.common.exception.BadRequestException;
-import com.lotteryapp.common.exception.NotFoundException;
-import com.lotteryapp.lottery.domain.gamemode.GameMode;
-import com.lotteryapp.lottery.domain.gamemode.Rules;
-import com.lotteryapp.lottery.domain.numbers.NumberBall;
-import com.lotteryapp.lottery.domain.numbers.PoolType;
-import com.lotteryapp.lottery.domain.numbers.StatusChange;
-import com.lotteryapp.lottery.domain.numbers.Tier;
+import com.lotteryapp.common.exception.*;
+import com.lotteryapp.lottery.domain.gamemode.*;
+import com.lotteryapp.lottery.domain.numbers.*;
 import com.lotteryapp.lottery.dto.common.ApiResponse;
-import com.lotteryapp.lottery.dto.numberball.request.GetNumberBallDetailRequest;
-import com.lotteryapp.lottery.dto.numberball.request.GetNumberBallsRequest;
-import com.lotteryapp.lottery.dto.numberball.response.GetNumberBallsResponse;
-import com.lotteryapp.lottery.dto.numberball.response.NumberBallResponse;
-import com.lotteryapp.lottery.repository.GameModeRepository;
-import com.lotteryapp.lottery.repository.NumberBallRepository;
+import com.lotteryapp.lottery.dto.numberball.request.*;
+import com.lotteryapp.lottery.dto.numberball.response.*;
+import com.lotteryapp.lottery.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.LocalDate;
+import java.util.*;
 
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-
-@Service
-@RequiredArgsConstructor
+@Service @RequiredArgsConstructor
 public class NumberBallService {
-
     private final GameModeRepository gameModeRepository;
     private final NumberBallRepository numberBallRepository;
+    private final DrawResultRepository draws;
+    private static final Sort DEFAULT_SORT = Sort.by("numberValue");
 
-    private static final Sort DEFAULT_SORT = Sort.by(Sort.Order.asc("numberValue"));
-
+    @Transactional(readOnly = true)
     public ApiResponse<GetNumberBallsResponse> getNumberBalls(GetNumberBallsRequest request) {
-        Long gameModeId = request.getGameModeId();
-
-        gameModeRepository.findById(gameModeId).orElseThrow(() ->
-                new NotFoundException(
-                        "GameMode not found",
-                        "GAME_MODE_NOT_FOUND",
-                        Map.of("gameModeId", gameModeId)
-                )
-        );
-
-        List<NumberBallResponse> white = numberBallRepository
-                .findByGameModeIdAndPoolType(gameModeId, PoolType.WHITE, DEFAULT_SORT)
-                .stream()
-                .map(this::toResponse)
-                .toList();
-
-        List<NumberBallResponse> red = numberBallRepository
-                .findByGameModeIdAndPoolType(gameModeId, PoolType.RED, DEFAULT_SORT)
-                .stream()
-                .map(this::toResponse)
-                .toList();
-
+        var game = gameModeRepository.findById(request.getGameModeId()).orElseThrow(() -> new NotFoundException("GameMode not found"));
+        var usage = usage(game);
+        var white = numberBallRepository.findByGameModeIdAndPoolType(game.getId(), PoolType.WHITE, DEFAULT_SORT)
+                .stream().map(ball -> toResponse(ball, usage)).toList();
+        var red = numberBallRepository.findByGameModeIdAndPoolType(game.getId(), PoolType.RED, DEFAULT_SORT)
+                .stream().map(ball -> toResponse(ball, usage)).toList();
         return ApiResponse.ok("NumberBalls loaded", new GetNumberBallsResponse(white, red));
     }
 
+    @Transactional(readOnly = true)
     public ApiResponse<NumberBallResponse> getNumberBallDetail(GetNumberBallDetailRequest request) {
-        Long gameModeId = request.getGameModeId();
+        var game = gameModeRepository.findById(request.getGameModeId()).orElseThrow(() -> new NotFoundException("GameMode not found"));
+        var ball = numberBallRepository.findByGameModeIdAndPoolTypeAndNumberValue(game.getId(), request.getPoolType(), request.getNumberValue())
+                .orElseThrow(() -> new NotFoundException("NumberBall not found"));
+        return ApiResponse.ok("NumberBall loaded", toResponse(ball, usage(game)));
+    }
 
-        gameModeRepository.findById(gameModeId).orElseThrow(() ->
-                new NotFoundException(
-                        "GameMode not found",
-                        "GAME_MODE_NOT_FOUND",
-                        Map.of("gameModeId", gameModeId)
-                )
-        );
-
-        NumberBall ball = numberBallRepository
-                .findByGameModeIdAndPoolTypeAndNumberValue(
-                        gameModeId,
-                        request.getPoolType(),
-                        request.getNumberValue()
-                )
-                .orElseThrow(() -> new NotFoundException(
-                        "NumberBall not found",
-                        "NUMBER_BALL_NOT_FOUND",
-                        Map.of(
-                                "gameModeId", gameModeId,
-                                "poolType", request.getPoolType(),
-                                "numberValue", request.getNumberValue()
-                        )
-                ));
-
-        return ApiResponse.ok("NumberBall loaded", toResponse(ball));
+    private Map<String, DrawResultRepository.NumberUsage> usage(GameMode game) {
+        Map<String, DrawResultRepository.NumberUsage> result = new HashMap<>();
+        for (var row : draws.numberUsage(game.getId(), game.getFormatVersion(), LocalDate.now(RuleChangeService.zoneFor(game))))
+            result.put(row.getPoolType() + ":" + row.getNumberValue(), row);
+        return result;
     }
 
     public List<NumberBall> initializeForGameMode(GameMode gameMode) {
@@ -120,28 +78,6 @@ public class NumberBallService {
         return numberBallRepository.saveAll(created);
     }
 
-    public List<NumberBall> getBallsByGameModeId(Long gameModeId) {
-        gameModeRepository.findById(gameModeId).orElseThrow(() ->
-                new NotFoundException(
-                        "GameMode not found",
-                        "GAME_MODE_NOT_FOUND",
-                        Map.of("gameModeId", gameModeId)
-                )
-        );
-
-        List<NumberBall> balls = numberBallRepository.findByGameModeId(gameModeId);
-
-        // Stable ordering: poolType then numberValue
-        balls.sort(Comparator
-                .comparing(NumberBall::getPoolType, Comparator.nullsLast(Comparator.comparing(Enum::name)))
-                .thenComparing(NumberBall::getNumberValue, Comparator.nullsLast(Integer::compareTo)));
-
-        return balls;
-    }
-    public void saveAll(List<NumberBall> balls) {
-        numberBallRepository.saveAll(balls);
-    }
-
     private List<NumberBall> createPool(GameMode gameMode, PoolType poolType, Integer min, Integer max) {
         if (min == null || max == null || min > max) {
             throw new BadRequestException(
@@ -167,7 +103,7 @@ public class NumberBallService {
             b.setTotalCount(0);
             b.setTierCount(0);
 
-            // defaults; lifecycle tier engine will assign real tiers/status
+            // Inventory rows do not store request-specific tier results.
             b.setTier(Tier.COLD);
             b.setStatusChange(StatusChange.NONE);
 
@@ -176,19 +112,10 @@ public class NumberBallService {
         return list;
     }
 
-    private NumberBallResponse toResponse(NumberBall b) {
-        Long gmId = (b.getGameMode() == null) ? null : b.getGameMode().getId();
-
-        return new NumberBallResponse(
-                b.getId(),
-                gmId,
-                b.getPoolType(),
-                b.getNumberValue(),
-                b.getLastDrawnDate(),
-                b.getTotalCount(),
-                b.getTierCount(),
-                b.getTier(),
-                b.getStatusChange()
-        );
+    private NumberBallResponse toResponse(NumberBall ball, Map<String, DrawResultRepository.NumberUsage> usage) {
+        var row = usage.get(ball.getPoolType() + ":" + ball.getNumberValue());
+        return new NumberBallResponse(ball.getId(), ball.getGameMode().getId(), ball.getPoolType(), ball.getNumberValue(),
+                row == null ? null : row.getLastDrawnDate(), row == null ? 0 : Math.toIntExact(row.getOccurrences()),
+                null, null, null);
     }
 }

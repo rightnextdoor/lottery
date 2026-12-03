@@ -27,6 +27,7 @@ public class RuleChangeService {
     private final NumberBallService numberBallService;
     private final EntityManager entityManager;
     private final TierAnalysisCleanupService tierAnalyses;
+    private final LegacyGenerationMigrationService generationMigration;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Transactional
@@ -53,6 +54,7 @@ public class RuleChangeService {
     }
 
     private void activateDue(GameMode _mode) {
+        generationMigration.initialize(_mode);
         if (_mode.getLifecycle() == GameLifecycle.DISCONTINUED) return;
         LocalDate today = LocalDate.now(zoneFor(_mode));
         for (RuleChange change : changeRepository.findByGameModeIdAndStatusOrderByEffectiveDateAsc(
@@ -98,8 +100,7 @@ public class RuleChangeService {
             _mode.getRules().setFormatStartDateSourceId(null);
             _mode.getRules().setFormatStartDateEvidenceJson(null);
             _mode.setFormatVersion(_mode.getFormatVersion() + 1);
-            _mode.setTierRangeStartDate(null);
-            _mode.setTierRangeEndDate(null);
+            generationMigration.resetForFormat(_mode);
             _mode.setLatestDrawDate(null);
             _mode.setLatestDrawSlot(null);
             _mode.setLatestWhiteWinningCsv(null);

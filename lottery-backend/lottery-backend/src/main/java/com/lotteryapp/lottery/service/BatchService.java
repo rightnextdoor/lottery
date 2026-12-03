@@ -77,8 +77,7 @@ public class BatchService {
         int totalTickets = 0;
         for (SavedSpecResultRequest spec : request.specResults()) {
             if (spec == null) throw new BadRequestException("Saved specs cannot be null");
-            var selection = ticketSelections.resolve(gameMode, spec.whiteGroupId(), spec.redGroupId(),
-                    spec.mainCombinationId(), spec.bonusCombinationId());
+            var selection = ticketSelections.resolve(gameMode, spec.mainCombinationId(), spec.bonusCombinationId());
 
             if (spec.tickets() == null || spec.tickets().isEmpty()) {
                 throw new BadRequestException("Spec " + specNumber + " must include tickets.");
@@ -98,18 +97,18 @@ public class BatchService {
                     TicketGenerationRules.validatePicks(gameMode.getRules(), t.picks().white(), t.picks().red());
                     playType = TicketGenerationRules.savedPlayType(gameMode.getRules(), t.playType());
                 } catch (IllegalArgumentException error) { throw new BadRequestException(error.getMessage()); }
-                boolean exclude = Boolean.TRUE.equals(spec.excludeLastDrawNumbers());
+                boolean exclude = !Boolean.FALSE.equals(spec.excludeLastDrawNumbers());
+                boolean favor = !Boolean.FALSE.equals(spec.favorFrequentlyDrawnNumbers());
                 Ticket ticket = Ticket.builder()
                         .savedBatch(batch)
                         .specNumber(specNumber)
                         .ticketNumber(t.ticketNumber())
                         .excludeLastDrawNumbers(exclude)
-                        .whiteGroup(selection.white())
-                        .redGroup(selection.red())
+                        .favorFrequentlyDrawnNumbers(favor)
                         .mainCombination(selection.main())
                         .bonusCombination(selection.bonus())
                         .playType(playType)
-                        .originalGenerationChoicesJson(choicesMapper.writeValueAsString(ticketSelections.snapshot(selection, exclude, playType)))
+                        .originalGenerationChoicesJson(choicesMapper.writeValueAsString(ticketSelections.snapshot(selection, exclude, favor, playType)))
                         .build();
 
                 // Picks
@@ -278,11 +277,9 @@ public class BatchService {
                 t.getSpecNumber(),
                 t.getTicketNumber(),
                 t.getExcludeLastDrawNumbers(),
-                t.getWhiteGroup() == null ? null : t.getWhiteGroup().getId(),
-                t.getRedGroup() == null ? null : t.getRedGroup().getId(),
                 picks, t.getPlayType(), t.getOriginalGenerationChoicesJson(),
                 t.getMainCombination() == null ? null : t.getMainCombination().getId(),
-                t.getBonusCombination() == null ? null : t.getBonusCombination().getId()
+                t.getBonusCombination() == null ? null : t.getBonusCombination().getId(), t.getFavorFrequentlyDrawnNumbers()
         );
     }
 
