@@ -139,6 +139,7 @@ public class DrawService {
             throw new BadRequestException("A result already exists for this date and time slot");
         }
         stored.setDrawSlot(slot);
+        mode.setTierInputRevision(Math.incrementExact(mode.getTierInputRevision()));
         stored.setDrawTimeLocal(scheduleService.timeFor(mode, slot));
         return ApiResponse.ok("Draw time slot assigned", toDrawResponse(drawResultRepository.save(stored)));
     }
@@ -718,6 +719,16 @@ public class DrawService {
     }
 
     private void replacePicks(DrawResult draw, List<Integer> white, List<Integer> red) {
+        var mode = draw.getGameMode();
+        if (!sameNumbers(mode, draw.getPicks().stream()
+                        .filter(p -> p.getPoolType() == com.lotteryapp.lottery.domain.numbers.PoolType.WHITE)
+                        .sorted(Comparator.comparingInt(DrawPick::getPosition)).map(DrawPick::getNumberValue).toList(),
+                draw.getPicks().stream()
+                        .filter(p -> p.getPoolType() == com.lotteryapp.lottery.domain.numbers.PoolType.RED)
+                        .sorted(Comparator.comparingInt(DrawPick::getPosition)).map(DrawPick::getNumberValue).toList(),
+                normalize(white), normalize(red))) {
+            mode.setTierInputRevision(Math.incrementExact(mode.getTierInputRevision()));
+        }
         Map<String, DrawPick> existing = draw.getPicks().stream().collect(Collectors.toMap(
                 pick -> pick.getPoolType() + ":" + pick.getPosition(), pick -> pick));
         Set<String> retained = new HashSet<>();

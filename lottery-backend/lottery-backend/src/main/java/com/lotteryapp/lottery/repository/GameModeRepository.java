@@ -13,6 +13,20 @@ import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 
 public interface GameModeRepository extends JpaRepository<GameMode, Long> {
+    @Query("select g.id from GameMode g where g.lifecycle = com.lotteryapp.lottery.domain.gamemode.GameLifecycle.ACTIVE "
+            + "and g.rules is not null and g.rules.formatStartDate is not null "
+            + "and exists (select h.gameModeId from HistoryImportJob h where h.gameModeId = g.id "
+            + "and h.formatVersion = g.formatVersion "
+            + "and h.status = com.lotteryapp.lottery.domain.history.HistoryImportStatus.COMPLETE) "
+            + "and (select count(a) from TierAnalysis a where a.gameModeId = g.id and a.formatVersion = g.formatVersion "
+            + "and a.startDate = g.rules.formatStartDate and a.calculationVersion = 1 "
+            + "and a.settingsRevision = coalesce((select s.revision from TierAssignmentSettings s where s.gameModeId = g.id), 0)) "
+            + "< case when size(g.drawTimeSlots) = 0 then 1 else size(g.drawTimeSlots) end order by g.id")
+    List<Long> findTierDefaultCandidates(Pageable pageable);
+
+    @Query("select s.slotKey from GameMode g join g.drawTimeSlots s where g.id = :id order by s.slotKey")
+    List<String> findTierSlotKeys(Long id);
+
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select gm from GameMode gm where gm.id = :id")

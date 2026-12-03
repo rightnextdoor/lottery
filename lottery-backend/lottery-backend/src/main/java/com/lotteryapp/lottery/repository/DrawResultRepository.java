@@ -10,6 +10,19 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DrawResultRepository extends JpaRepository<DrawResult, Long> {
+    @Query("select d.id from DrawResult d where d.gameMode.id = :game and d.formatVersion = :format "
+            + "and d.drawSlot = :slot and d.drawDate between :start and :end "
+            + "and (:after is null or d.drawDate > :after) order by d.drawDate")
+    List<Long> findTierPageIds(Long game, long format, String slot, LocalDate start,
+                              LocalDate end, LocalDate after, Pageable pageable);
+
+    @Query("select distinct d from DrawResult d left join fetch d.picks where d.id in :ids order by d.drawDate")
+    List<DrawResult> findTierPageWithPicks(List<Long> ids);
+
+    @Query("select max(d.drawDate) from DrawResult d where d.gameMode.id = :game and d.formatVersion = :format "
+            + "and d.drawSlot = :slot and d.drawDate <= :end")
+    LocalDate latestTierDrawDate(Long game, long format, String slot, LocalDate end);
+
     interface Identity {
         LocalDate getDrawDate();
         String getDrawSlot();

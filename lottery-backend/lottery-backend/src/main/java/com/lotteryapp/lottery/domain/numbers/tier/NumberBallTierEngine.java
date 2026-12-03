@@ -26,6 +26,14 @@ public final class NumberBallTierEngine {
      * - If a ball has null PoolType (should not happen), it will be tiered as its own group.
      */
     public static void assignTiers(List<NumberBall> balls, TierCutoffs cutoffs) {
+        assignTiers(balls, cutoffs, false);
+    }
+
+    public static void assignDrawnTiers(List<NumberBall> balls, TierCutoffs cutoffs) {
+        assignTiers(balls, cutoffs, true);
+    }
+
+    private static void assignTiers(List<NumberBall> balls, TierCutoffs cutoffs, boolean drawnOnly) {
         if (balls == null || balls.isEmpty()) return;
 
         Map<PoolType, List<NumberBall>> byPool = balls.stream()
@@ -34,7 +42,7 @@ public final class NumberBallTierEngine {
         for (Map.Entry<PoolType, List<NumberBall>> entry : byPool.entrySet()) {
             List<NumberBall> poolBalls = entry.getValue();
             if (poolBalls == null || poolBalls.isEmpty()) continue;
-            assignTiersForSinglePool(poolBalls, cutoffs);
+            assignTiersForSinglePool(poolBalls, cutoffs, drawnOnly);
         }
     }
 
@@ -53,7 +61,7 @@ public final class NumberBallTierEngine {
      * - ball.tier
      * - ball.statusChange (PROMOTED/DEMOTED/NONE) based on previous tier.
      */
-    private static void assignTiersForSinglePool(List<NumberBall> balls, TierCutoffs cutoffs) {
+    private static void assignTiersForSinglePool(List<NumberBall> balls, TierCutoffs cutoffs, boolean drawnOnly) {
         if (balls == null || balls.isEmpty()) return;
 
         // Sort: tierCount desc, lastDrawnDate desc (nulls last), numberValue asc (stable)
@@ -80,10 +88,11 @@ public final class NumberBallTierEngine {
         midTarget = Math.max(0, Math.min(midTarget, n - hotTarget));
 
         // Determine actual HOT set with tie-safe boundary
-        Set<NumberBall> hotSet = pickTopWithTieSafety(sorted, hotTarget, NumberBallTierEngine::safeTierCount);
+        List<NumberBall> eligible = drawnOnly ? sorted.stream().filter(b -> safeTierCount(b) > 0).toList() : sorted;
+        Set<NumberBall> hotSet = pickTopWithTieSafety(eligible, hotTarget, NumberBallTierEngine::safeTierCount);
 
         // Determine MID candidates from the remaining
-        List<NumberBall> remainingAfterHot = sorted.stream()
+        List<NumberBall> remainingAfterHot = eligible.stream()
                 .filter(b -> !hotSet.contains(b))
                 .toList();
 

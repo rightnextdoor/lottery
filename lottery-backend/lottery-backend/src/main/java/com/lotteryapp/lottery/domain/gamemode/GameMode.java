@@ -88,6 +88,9 @@ public class GameMode {
     @Builder.Default
     private long formatVersion = 0;
 
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long tierInputRevision;
+
     @OneToMany(mappedBy = "gameMode", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("drawTimeLocal ASC, slotKey ASC")
     @Builder.Default

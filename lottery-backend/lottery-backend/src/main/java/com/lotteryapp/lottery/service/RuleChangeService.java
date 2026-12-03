@@ -26,6 +26,7 @@ public class RuleChangeService {
     private final GameLifecycleNoticeRepository lifecycleNotices;
     private final NumberBallService numberBallService;
     private final EntityManager entityManager;
+    private final TierAnalysisCleanupService tierAnalyses;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     @Transactional
@@ -64,6 +65,7 @@ public class RuleChangeService {
             RulesDefinition next = decode(change.getDefinitionJson(), RulesDefinition.class).validated();
             boolean replacing = _mode.getRules() != null;
             if (replacing) {
+                tierAnalyses.deleteForGame(_mode.getId());
                 conflictRepository.deleteAll(conflictRepository.findAllByGameModeId(_mode.getId()));
                 conflictRepository.flush();
                 drawRepository.deleteAll(drawRepository.findByGameModeIdOrderByDrawDateDesc(
