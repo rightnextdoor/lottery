@@ -13,6 +13,12 @@ public record TierCutoffs(int hotPct, int midPct) {
     }
 
 
+    public static TierCutoffs resolve(Integer hotPercent, Integer midPercent) {
+        var defaults = defaultCutoffs();
+        return new TierCutoffs(hotPercent == null ? defaults.hotPct() : hotPercent,
+                midPercent == null ? defaults.midPct() : midPercent);
+    }
+
     public static TierCutoffs defaultCutoffs() {
         return new TierCutoffs(20, 50);
     }
