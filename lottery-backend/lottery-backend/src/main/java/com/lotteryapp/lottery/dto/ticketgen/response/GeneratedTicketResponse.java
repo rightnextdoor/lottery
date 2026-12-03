@@ -1,6 +1,5 @@
 package com.lotteryapp.lottery.dto.ticketgen.response;
 
-public record GeneratedTicketResponse(
-        int ticketNumber,
-        GeneratedPicksResponse picks
-) {}
+import com.lotteryapp.lottery.domain.gamemode.PlayType;
+
+public record GeneratedTicketResponse(int ticketNumber, GeneratedPicksResponse picks, PlayType playType) {}

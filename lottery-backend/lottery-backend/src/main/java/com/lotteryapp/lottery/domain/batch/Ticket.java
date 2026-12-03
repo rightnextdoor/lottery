@@ -61,6 +61,14 @@ public class Ticket {
     @JoinColumn(name = "red_group_id")
     private TicketGroup redGroup;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "main_combination_id")
+    private com.lotteryapp.lottery.domain.numbers.tier.TierCombination mainCombination;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "bonus_combination_id")
+    private com.lotteryapp.lottery.domain.numbers.tier.TierCombination bonusCombination;
+
     @OneToMany(mappedBy = "ticket", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("poolType ASC, position ASC")
     @Builder.Default

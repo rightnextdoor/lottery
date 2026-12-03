@@ -16,6 +16,9 @@ public class UpdateGeneratorSpecRequest {
 
     private Long whiteGroupId;
     private Long redGroupId;
+    private Long mainCombinationId;
+    private Long bonusCombinationId;
+    private java.util.Map<com.lotteryapp.lottery.domain.gamemode.PlayType, Integer> playTypeCounts;
 
     private boolean excludeLastDrawNumbers;
 }

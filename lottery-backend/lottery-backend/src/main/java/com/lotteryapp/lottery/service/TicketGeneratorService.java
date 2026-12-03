@@ -1,157 +1,175 @@
 package com.lotteryapp.lottery.service;
 
 import com.lotteryapp.common.exception.BadRequestException;
-import com.lotteryapp.common.exception.NotFoundException;
 import com.lotteryapp.lottery.domain.batch.generator.*;
-import com.lotteryapp.lottery.domain.gamemode.GameMode;
-import com.lotteryapp.lottery.domain.gamemode.Rules;
-import com.lotteryapp.lottery.domain.group.TicketGroup;
-import com.lotteryapp.lottery.domain.numbers.NumberBall;
-import com.lotteryapp.lottery.domain.numbers.PoolType;
-import com.lotteryapp.lottery.dto.ticketgen.request.GenerateBatchRequest;
-import com.lotteryapp.lottery.dto.ticketgen.request.TicketSpecRequest;
-import com.lotteryapp.lottery.dto.ticketgen.response.GeneratedBatchResponse;
-import com.lotteryapp.lottery.dto.ticketgen.response.GeneratedPicksResponse;
-import com.lotteryapp.lottery.dto.ticketgen.response.GeneratedSpecResultResponse;
-import com.lotteryapp.lottery.dto.ticketgen.response.GeneratedTicketResponse;
-import com.lotteryapp.lottery.repository.GameModeRepository;
-import com.lotteryapp.lottery.repository.NumberBallRepository;
-import com.lotteryapp.lottery.repository.RulesRepository;
-import com.lotteryapp.lottery.repository.TicketGroupRepository;
+import com.lotteryapp.lottery.domain.gamemode.*;
+import com.lotteryapp.lottery.domain.numbers.*;
+import com.lotteryapp.lottery.dto.ticketgen.request.*;
+import com.lotteryapp.lottery.dto.ticketgen.response.*;
+import com.lotteryapp.lottery.dto.tier.request.TierAnalysisRequest;
+import com.lotteryapp.lottery.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import java.time.LocalDate;
 import java.util.*;
 
-@Service
-@RequiredArgsConstructor
+@Service @RequiredArgsConstructor
 public class TicketGeneratorService {
-
-    private final GameModeRepository gameModeRepository;
-    private final TicketGroupRepository ticketGroupRepository;
-    private final RuleChangeService ruleChangeService;
-    private final NumberBallRepository numberBallRepository;
-    private final HistoryImportService historyImports;
-
+    private final RuleChangeService ruleChanges;
+    private final NumberBallRepository numbers;
+    private final DrawResultRepository draws;
+    private final TierAnalysisRepository analyses;
+    private final TierAssignmentSettingsRepository settings;
+    private final HistoryImportService history;
+    private final HistoryCoverageService coverage;
+    private final DrawScheduleService schedules;
+    private final TierAnalysisService tiers;
+    private final TicketSelectionService selections;
+    private final PlatformTransactionManager transactions;
     private final TicketGeneratorEngine engine = new TicketGeneratorEngine();
 
-    @Transactional
+    private record Setup(long format, String slot, LocalDate start, LocalDate end,
+                         boolean analyzed, boolean scopedLegacy, boolean legacy, boolean exclude) {}
+
     public GeneratedBatchResponse generate(GenerateBatchRequest request) {
-        if (request == null) throw new BadRequestException("Request is required.");
-
-        Long gameModeId = request.gameModeId();
-        if (gameModeId == null) throw new BadRequestException("gameModeId is required.");
-        if (request.ticketSpecs() == null || request.ticketSpecs().isEmpty()) {
-            throw new BadRequestException("ticketSpecs must contain at least one spec.");
+        validateRequest(request);
+        Setup setup = transaction(() -> preflight(request));
+        TierAnalysisService.GenerationState state = null;
+        if (setup.analyzed()) {
+            var selected = new TierAnalysisRequest();
+            selected.setGameModeId(request.gameModeId()); selected.setStartDate(setup.start());
+            selected.setEndDate(setup.end()); selected.setDrawSlot(setup.slot());
+            state = tiers.generationState(selected);
+            if (!state.analysis().ready())
+                throw new BadRequestException("Requested tier analysis is still processing or waiting for draw history",
+                        "TIER_ANALYSIS_NOT_READY", Map.of("analysis", state.analysis()));
+        } else if (setup.legacy()) {
+            history.requireTierReady(request.gameModeId());
         }
+        if (setup.exclude()) history.requireReady(request.gameModeId(), setup.start(), setup.end(), setup.slot(), 1);
+        var readyState = state;
+        return transaction(() -> generateLocked(request, setup, readyState));
+    }
 
-        if (request.ticketSpecs().stream().anyMatch(spec -> spec.whiteGroupId() != null || spec.redGroupId() != null))
-            historyImports.requireTierReady(gameModeId);
-        if (request.ticketSpecs().stream().anyMatch(TicketSpecRequest::excludeLastDrawNumbers))
-            historyImports.requireReady(gameModeId, null, null, null, 1);
-        GameMode gameMode = ruleChangeService.activateDueForGame(gameModeId);
-        gameMode.requireAvailable();
-
-        Rules rules = gameMode.getRules();
-        if (rules == null) {
-            throw new BadRequestException("Rules are not set for gameModeId: " + gameModeId);
+    private void validateRequest(GenerateBatchRequest request) {
+        if (request == null || request.gameModeId() == null || request.gameModeId() <= 0)
+            throw new BadRequestException("A positive gameModeId is required");
+        if (request.ticketSpecs() == null || request.ticketSpecs().isEmpty() || request.ticketSpecs().size() > 100)
+            throw new BadRequestException("Provide between 1 and 100 ticket specs");
+        long total = 0;
+        for (var spec : request.ticketSpecs()) {
+            if (spec == null || spec.resolvedTicketCount() < 1 || spec.resolvedTicketCount() > 1000)
+                throw new BadRequestException("Each spec must request between 1 and 1000 tickets");
+            total += spec.resolvedTicketCount();
         }
+        if (total > 1000) throw new BadRequestException("A preview batch may contain at most 1000 tickets");
+    }
 
-        Sort byNumberAsc = Sort.by(Sort.Direction.ASC, "numberValue");
+    private Setup preflight(GenerateBatchRequest request) {
+        var game = ruleChanges.activateDueForGame(request.gameModeId());
+        game.requireAvailable();
+        if (game.getRules() == null) throw new BadRequestException("Active rules are required");
+        TicketGenerationRules.validate(game.getRules());
+        String slot = schedules.resolveSlot(game, request.drawSlot());
+        boolean legacy = false, analyzed = false, exclude = false;
+        for (var spec : request.ticketSpecs()) {
+            var selection = selections.resolve(game, spec.whiteGroupId(), spec.redGroupId(), spec.mainCombinationId(), spec.bonusCombinationId());
+            legacy |= selection.white() != null || selection.red() != null;
+            analyzed |= selection.main() != null || selection.bonus() != null;
+            exclude |= Boolean.TRUE.equals(spec.excludeLastDrawNumbers());
+            TicketGenerationRules.allocations(game.getRules(), spec.resolvedTicketCount(), spec.playTypeCounts());
+        }
+        boolean scopedLegacy = legacy && (request.startDate() != null || request.endDate() != null || request.drawSlot() != null);
+        LocalDate today = LocalDate.now(RuleChangeService.zoneFor(game));
+        if (request.startDate() != null && request.startDate().isAfter(today)
+                || request.endDate() != null && request.endDate().isAfter(today))
+            throw new BadRequestException("Generation dates cannot be in the future");
+        LocalDate start = request.startDate() == null ? game.getRules().getFormatStartDate() : request.startDate();
+        if (start != null && game.getRules().getFormatStartDate() != null && start.isBefore(game.getRules().getFormatStartDate()))
+            start = game.getRules().getFormatStartDate();
+        LocalDate end = request.endDate();
+        if (end != null && start != null && end.isBefore(start)) throw new BadRequestException("endDate must be on or after the effective start date");
+        LocalDate completed = coverage.latestCompleted(game);
+        if (end == null) {
+            end = draws.latestTierDrawDate(game.getId(), game.getFormatVersion(), slot, completed);
+            if (end == null) end = completed;
+        } else if (end.isAfter(completed)) end = completed;
+        if (start != null && end.isBefore(start)) {
+            if (request.endDate() != null) throw new BadRequestException("The requested range contains no completed drawing dates");
+            end = start;
+        }
+        return new Setup(game.getFormatVersion(), slot, start, end, analyzed || scopedLegacy, scopedLegacy, legacy, exclude);
+    }
 
-        List<NumberBall> whiteBalls = numberBallRepository.findByGameModeIdAndPoolType(gameModeId, PoolType.WHITE, byNumberAsc);
-        List<NumberBall> redBalls = numberBallRepository.findByGameModeIdAndPoolType(gameModeId, PoolType.RED, byNumberAsc);
-
-        Set<Integer> latestWhite = parseCsvInts(gameMode.getLatestWhiteWinningCsv());
-        Set<Integer> latestRed = parseCsvInts(gameMode.getLatestRedWinningCsv());
-
-        GeneratorContext ctx = new GeneratorContext(rules, whiteBalls, redBalls, GeneratorOptions.defaults());
-
+    private GeneratedBatchResponse generateLocked(GenerateBatchRequest request, Setup setup, TierAnalysisService.GenerationState state) {
+        var game = ruleChanges.activateDueForGame(request.gameModeId());
+        game.requireAvailable();
+        if (game.getFormatVersion() != setup.format())
+            throw new BadRequestException("Rules changed while preparing the preview; generate again", "GENERATION_CONTEXT_CHANGED", null);
+        if (!schedules.resolveSlot(game, setup.slot()).equals(setup.slot()))
+            throw new BadRequestException("The selected draw slot changed");
+        if (state != null) validateState(game, state);
+        var rules = game.getRules();
+        TicketGenerationRules.validate(rules);
+        var order = Sort.by("numberValue");
+        var white = setup.legacy() && !setup.scopedLegacy()
+                ? numbers.findByGameModeIdAndPoolType(game.getId(), PoolType.WHITE, order)
+                : state == null ? List.<NumberBall>of() : state.white();
+        var red = setup.legacy() && !setup.scopedLegacy()
+                ? numbers.findByGameModeIdAndPoolType(game.getId(), PoolType.RED, order)
+                : state == null ? List.<NumberBall>of() : state.red();
+        Set<Integer> excludedWhite = new HashSet<>(), excludedRed = new HashSet<>();
+        if (setup.exclude()) {
+            LocalDate latest = draws.latestTierDrawDate(game.getId(), game.getFormatVersion(), setup.slot(), setup.end());
+            if (latest != null && (setup.start() == null || !latest.isBefore(setup.start()))) {
+                var draw = draws.findByGameModeIdAndDrawDateAndDrawSlot(game.getId(), latest, setup.slot()).orElseThrow();
+                for (var pick : draw.getPicks())
+                    (pick.getPoolType() == PoolType.WHITE ? excludedWhite : excludedRed).add(pick.getNumberValue());
+            }
+        }
+        var context = new GeneratorContext(rules, white, red, GeneratorOptions.defaults(),
+                state == null ? null : state.white(), state == null ? null : state.red());
         List<GeneratorSpec> specs = new ArrayList<>();
-
-        for (TicketSpecRequest specReq : request.ticketSpecs()) {
-            if (specReq.ticketCount() <= 0) {
-                throw new BadRequestException("ticketCount must be > 0 for every spec.");
-            }
-
-            TicketGroup whiteGroup = resolveGroupOrNull(specReq.whiteGroupId(), gameModeId, PoolType.WHITE);
-            TicketGroup redGroup = resolveGroupOrNull(specReq.redGroupId(), gameModeId, PoolType.RED);
-
-            boolean excludeLastDrawNumbers = specReq.excludeLastDrawNumbers();
-
-            specs.add(new GeneratorSpec(
-                    specReq.ticketCount(),
-                    whiteGroup,
-                    redGroup,
-                    excludeLastDrawNumbers,
-                    excludeLastDrawNumbers ? latestWhite : Set.of(),
-                    excludeLastDrawNumbers ? latestRed : Set.of()
-            ));
+        for (var requested : request.ticketSpecs()) {
+            var selected = selections.resolve(game, requested.whiteGroupId(), requested.redGroupId(),
+                    requested.mainCombinationId(), requested.bonusCombinationId());
+            boolean exclude = Boolean.TRUE.equals(requested.excludeLastDrawNumbers());
+            specs.add(new GeneratorSpec(requested.resolvedTicketCount(), selected.white(), selected.red(), exclude,
+                    exclude ? excludedWhite : Set.of(), exclude ? excludedRed : Set.of(),
+                    selected.main(), selected.bonus(), TicketGenerationRules.allocations(rules, requested.resolvedTicketCount(), requested.playTypeCounts())));
         }
-
-        GeneratedBatch generated = engine.generate(ctx, specs);
-        return mapToResponse(generated);
+        var result = engine.generate(context, specs);
+        var specResults = result.getSpecResults().stream().map(spec -> new GeneratedSpecResultResponse(
+                spec.getSpecNumber(), spec.getTicketCount(), spec.getWhiteGroupId(), spec.getRedGroupId(),
+                spec.isExcludeLastDrawNumbers(), spec.getTickets().stream().map(t -> new GeneratedTicketResponse(
+                        t.ticketNumber(), new GeneratedPicksResponse(t.picks().white(), t.picks().red()), t.playType())).toList(),
+                spec.getWarnings(), spec.getMainCombinationId(), spec.getBonusCombinationId())).toList();
+        var status = state == null ? null : state.analysis();
+        return new GeneratedBatchResponse(specResults, result.getWarnings(),
+                new GenerationContextResponse(game.getId(), game.getFormatVersion(), setup.slot(),
+                        setup.start(), setup.end(), status == null ? null : status.analysisId(),
+                        status == null ? null : status.settingsRevision(), status == null ? null : status.inputRevision()));
     }
 
-    private TicketGroup resolveGroupOrNull(Long groupId, Long gameModeId, PoolType expectedPool) {
-        if (groupId == null) return null;
-
-        TicketGroup group = ticketGroupRepository.findById(groupId)
-                .orElseThrow(() -> new NotFoundException("TicketGroup not found: " + groupId));
-
-        if (group.getGameMode() == null || group.getGameMode().getId() == null) {
-            throw new BadRequestException("TicketGroup is missing gameMode link: " + groupId);
-        }
-        if (!Objects.equals(group.getGameMode().getId(), gameModeId)) {
-            throw new BadRequestException("TicketGroup " + groupId + " does not belong to gameModeId " + gameModeId + ".");
-        }
-        if (group.getPoolType() != expectedPool) {
-            throw new BadRequestException("TicketGroup " + groupId + " is for " + group.getPoolType() + " but expected " + expectedPool + ".");
-        }
-
-        return group;
+    private void validateState(GameMode game, TierAnalysisService.GenerationState state) {
+        var status = state.analysis();
+        var configured = settings.findById(game.getId()).orElse(null);
+        var analysis = analyses.findById(status.analysisId()).orElse(null);
+        if (analysis == null || game.getFormatVersion() != status.formatVersion()
+                || game.getTierInputRevision() != status.inputRevision()
+                || (configured == null ? 0 : configured.getRevision()) != status.settingsRevision()
+                || analysis.getGeneration() != status.generation()
+                || analysis.getDirtyFrom() != null && !analysis.getDirtyFrom().isAfter(status.endDate())
+                || !coverage.fingerprint(game).equals(analysis.getCalendarFingerprint()))
+            throw new BadRequestException("Tier data changed while preparing the preview; generate again",
+                    "GENERATION_CONTEXT_CHANGED", null);
     }
 
-    private Set<Integer> parseCsvInts(String csv) {
-        if (csv == null || csv.isBlank()) return Set.of();
-        String[] parts = csv.split(",");
-        Set<Integer> out = new LinkedHashSet<>();
-        for (String p : parts) {
-            String s = p == null ? "" : p.trim();
-            if (s.isEmpty()) continue;
-            try {
-                out.add(Integer.parseInt(s));
-            } catch (NumberFormatException ignored) {
-                // ignore bad token
-            }
-        }
-        return out;
-    }
-
-    private GeneratedBatchResponse mapToResponse(GeneratedBatch batch) {
-        List<GeneratedSpecResultResponse> specResults = batch.getSpecResults().stream()
-                .map(spec -> {
-                    List<GeneratedTicketResponse> tickets = spec.getTickets().stream()
-                            .map(t -> new GeneratedTicketResponse(
-                                    t.ticketNumber(),
-                                    new GeneratedPicksResponse(t.picks().white(), t.picks().red())
-                            ))
-                            .toList();
-
-                    return new GeneratedSpecResultResponse(
-                            spec.getSpecNumber(),
-                            spec.getTicketCount(),
-                            spec.getWhiteGroupId(),
-                            spec.getRedGroupId(),
-                            spec.isExcludeLastDrawNumbers(),
-                            tickets,
-                            spec.getWarnings()
-                    );
-                })
-                .toList();
-
-        return new GeneratedBatchResponse(specResults, batch.getWarnings());
+    private <T> T transaction(java.util.function.Supplier<T> action) {
+        try { return new TransactionTemplate(transactions).execute(tx -> action.get()); }
+        catch (IllegalArgumentException error) { throw new BadRequestException(error.getMessage()); }
     }
 }

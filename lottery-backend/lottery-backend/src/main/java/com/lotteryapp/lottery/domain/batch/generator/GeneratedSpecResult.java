@@ -10,6 +10,8 @@ public class GeneratedSpecResult {
 
     private final Long whiteGroupId;
     private final Long redGroupId;
+    private final Long mainCombinationId;
+    private final Long bonusCombinationId;
 
     private final boolean excludeLastDrawNumbers;
 
@@ -21,12 +23,16 @@ public class GeneratedSpecResult {
             int ticketCount,
             Long whiteGroupId,
             Long redGroupId,
-            boolean excludeLastDrawNumbers
+            boolean excludeLastDrawNumbers,
+            Long mainCombinationId,
+            Long bonusCombinationId
     ) {
         this.specNumber = specNumber;
         this.ticketCount = ticketCount;
         this.whiteGroupId = whiteGroupId;
         this.redGroupId = redGroupId;
+        this.mainCombinationId = mainCombinationId;
+        this.bonusCombinationId = bonusCombinationId;
         this.excludeLastDrawNumbers = excludeLastDrawNumbers;
     }
 
@@ -34,6 +40,8 @@ public class GeneratedSpecResult {
     public int getTicketCount() { return ticketCount; }
     public Long getWhiteGroupId() { return whiteGroupId; }
     public Long getRedGroupId() { return redGroupId; }
+    public Long getMainCombinationId() { return mainCombinationId; }
+    public Long getBonusCombinationId() { return bonusCombinationId; }
     public boolean isExcludeLastDrawNumbers() { return excludeLastDrawNumbers; }
 
     public List<GeneratedSpecTicket> getTickets() { return tickets; }
@@ -44,6 +52,6 @@ public class GeneratedSpecResult {
     }
 
     public void warn(String message) {
-        warnings.add(message);
+        if (!warnings.contains(message)) warnings.add(message);
     }
 }

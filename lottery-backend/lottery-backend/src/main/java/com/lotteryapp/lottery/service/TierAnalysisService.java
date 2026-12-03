@@ -36,6 +36,23 @@ public class TierAnalysisService {
                              TierCombinationsResponse definitions) {}
     private record View(TierAnalysis analysis, TierAnalysisStatusResponse status) {}
 
+    public record GenerationState(TierAnalysisStatusResponse analysis, List<NumberBall> white, List<NumberBall> red) {}
+
+    public GenerationState generationState(TierAnalysisRequest request) {
+        var selected = select(request);
+        return read(selected, view -> {
+            if (!view.status().ready()) return new GenerationState(view.status(), List.of(), List.of());
+            var state = restore(view.analysis(), selected.range().end());
+            return new GenerationState(view.status(), generationPool(state, PoolType.WHITE), generationPool(state, PoolType.RED));
+        });
+    }
+
+    private List<NumberBall> generationPool(TierReplayState state, PoolType pool) {
+        return state.getNumbers().stream().filter(n -> n.getPoolType() == pool).map(n -> NumberBall.builder()
+                .poolType(pool).numberValue(n.getNumberValue()).tierCount(n.getTierCount()).totalCount(n.getTotalCount())
+                .lastDrawnDate(n.getLastDrawnDate()).tier(n.getTier()).statusChange(n.getStatusChange()).build()).toList();
+    }
+
     private Selection select(TierAnalysisRequest request) {
         if (request.getGameModeId() == null || request.getGameModeId() <= 0)
             throw new BadRequestException("A positive gameModeId is required");

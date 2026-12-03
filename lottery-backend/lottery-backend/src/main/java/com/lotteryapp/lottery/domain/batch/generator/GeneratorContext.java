@@ -9,10 +9,16 @@ public record GeneratorContext(
         Rules rules,
         List<NumberBall> whiteBalls,
         List<NumberBall> redBalls,
-        GeneratorOptions options
+        GeneratorOptions options,
+        List<NumberBall> analyzedWhiteBalls,
+        List<NumberBall> analyzedRedBalls
 ) {
     public GeneratorContext {
         if (rules == null) throw new IllegalArgumentException("rules is required");
         if (options == null) options = GeneratorOptions.defaults();
+    }
+
+    public GeneratorContext(Rules rules, List<NumberBall> white, List<NumberBall> red, GeneratorOptions options) {
+        this(rules, white, red, options, null, null);
     }
 }

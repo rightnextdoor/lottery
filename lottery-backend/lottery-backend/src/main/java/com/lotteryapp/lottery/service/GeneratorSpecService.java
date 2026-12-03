@@ -4,14 +4,11 @@ import com.lotteryapp.common.exception.BadRequestException;
 import com.lotteryapp.common.exception.NotFoundException;
 import com.lotteryapp.lottery.domain.batch.generator.SavedGeneratorSpec;
 import com.lotteryapp.lottery.domain.gamemode.GameMode;
-import com.lotteryapp.lottery.domain.group.TicketGroup;
-import com.lotteryapp.lottery.domain.numbers.PoolType;
 import com.lotteryapp.lottery.dto.common.ApiResponse;
 import com.lotteryapp.lottery.dto.generatorspec.request.*;
 import com.lotteryapp.lottery.dto.generatorspec.response.GeneratorSpecResponse;
 import com.lotteryapp.lottery.repository.GameModeRepository;
 import com.lotteryapp.lottery.repository.SavedGeneratorSpecRepository;
-import com.lotteryapp.lottery.repository.TicketGroupRepository;
 import jakarta.transaction.Transactional;
 import org.springframework.stereotype.Service;
 
@@ -22,16 +19,17 @@ public class GeneratorSpecService {
 
     private final SavedGeneratorSpecRepository specRepository;
     private final GameModeRepository gameModeRepository;
-    private final TicketGroupRepository ticketGroupRepository;
+    private final TicketSelectionService ticketSelections;
+    private final RuleChangeService ruleChanges;
 
     public GeneratorSpecService(
             SavedGeneratorSpecRepository specRepository,
             GameModeRepository gameModeRepository,
-            TicketGroupRepository ticketGroupRepository
+            TicketSelectionService ticketSelections, RuleChangeService ruleChanges
     ) {
         this.specRepository = specRepository;
         this.gameModeRepository = gameModeRepository;
-        this.ticketGroupRepository = ticketGroupRepository;
+        this.ticketSelections = ticketSelections; this.ruleChanges = ruleChanges;
     }
 
     @Transactional
@@ -40,16 +38,21 @@ public class GeneratorSpecService {
         Long gameModeId = requireGameModeId(request.getGameModeId());
         validateTicketCount(request.getTicketCount());
 
-        GameMode gameMode = gameModeRepository.findById(gameModeId)
-                .orElseThrow(() -> new NotFoundException("GameMode not found: " + gameModeId));
+        GameMode gameMode = ruleChanges.activateDueForGame(gameModeId);
+        gameMode.requireAvailable();
 
-        validateGroupIds(gameModeId, request.getWhiteGroupId(), request.getRedGroupId());
+        ticketSelections.resolve(gameMode, request.getWhiteGroupId(), request.getRedGroupId(),
+                request.getMainCombinationId(), request.getBonusCombinationId());
+        var playCounts = validatePlayCounts(gameMode, request.getTicketCount(), request.getPlayTypeCounts());
 
         SavedGeneratorSpec spec = SavedGeneratorSpec.builder()
                 .gameMode(gameMode)
                 .ticketCount(request.getTicketCount())
                 .whiteGroupId(request.getWhiteGroupId())
                 .redGroupId(request.getRedGroupId())
+                .mainCombinationId(request.getMainCombinationId())
+                .bonusCombinationId(request.getBonusCombinationId())
+                .playTypeCounts(playCounts)
                 .excludeLastDrawNumbers(request.isExcludeLastDrawNumbers())
                 .build();
 
@@ -65,7 +68,11 @@ public class GeneratorSpecService {
         Long id = requireId(request.getId());
         validateTicketCount(request.getTicketCount());
 
-        validateGroupIds(gameModeId, request.getWhiteGroupId(), request.getRedGroupId());
+        GameMode gameMode = ruleChanges.activateDueForGame(gameModeId);
+        gameMode.requireAvailable();
+        ticketSelections.resolve(gameMode, request.getWhiteGroupId(), request.getRedGroupId(),
+                request.getMainCombinationId(), request.getBonusCombinationId());
+        var playCounts = validatePlayCounts(gameMode, request.getTicketCount(), request.getPlayTypeCounts());
 
         SavedGeneratorSpec spec = specRepository.findByIdAndGameModeId(id, gameModeId)
                 .orElseThrow(() -> new NotFoundException("Generator spec not found: " + id));
@@ -73,6 +80,9 @@ public class GeneratorSpecService {
         spec.setTicketCount(request.getTicketCount());
         spec.setWhiteGroupId(request.getWhiteGroupId());
         spec.setRedGroupId(request.getRedGroupId());
+        spec.setMainCombinationId(request.getMainCombinationId());
+        spec.setBonusCombinationId(request.getBonusCombinationId());
+        spec.getPlayTypeCounts().clear(); spec.getPlayTypeCounts().putAll(playCounts);
         spec.setExcludeLastDrawNumbers(request.isExcludeLastDrawNumbers());
 
         SavedGeneratorSpec saved = specRepository.save(spec);
@@ -80,6 +90,7 @@ public class GeneratorSpecService {
         return ApiResponse.ok("Generator spec updated", toResponse(saved));
     }
 
+    @Transactional
     public ApiResponse<List<GeneratorSpecResponse>> list(ListGeneratorSpecsRequest request) {
         if (request == null) throw new BadRequestException("Request body is required");
         Long gameModeId = requireGameModeId(request.getGameModeId());
@@ -111,32 +122,6 @@ public class GeneratorSpecService {
         return ApiResponse.ok("Generator spec deleted", null);
     }
 
-    private void validateGroupIds(Long gameModeId, Long whiteGroupId, Long redGroupId) {
-        if (whiteGroupId != null) {
-            TicketGroup g = ticketGroupRepository.findById(whiteGroupId)
-                    .orElseThrow(() -> new NotFoundException("TicketGroup not found: " + whiteGroupId));
-
-            if (g.getGameMode() == null || g.getGameMode().getId() == null || !g.getGameMode().getId().equals(gameModeId)) {
-                throw new BadRequestException("whiteGroupId must belong to the same gameModeId");
-            }
-            if (g.getPoolType() != PoolType.WHITE) {
-                throw new BadRequestException("whiteGroupId must be a WHITE TicketGroup");
-            }
-        }
-
-        if (redGroupId != null) {
-            TicketGroup g = ticketGroupRepository.findById(redGroupId)
-                    .orElseThrow(() -> new NotFoundException("TicketGroup not found: " + redGroupId));
-
-            if (g.getGameMode() == null || g.getGameMode().getId() == null || !g.getGameMode().getId().equals(gameModeId)) {
-                throw new BadRequestException("redGroupId must belong to the same gameModeId");
-            }
-            if (g.getPoolType() != PoolType.RED) {
-                throw new BadRequestException("redGroupId must be a RED TicketGroup");
-            }
-        }
-    }
-
     private GeneratorSpecResponse toResponse(SavedGeneratorSpec spec) {
         return GeneratorSpecResponse.builder()
                 .id(spec.getId())
@@ -144,6 +129,9 @@ public class GeneratorSpecService {
                 .ticketCount(spec.getTicketCount())
                 .whiteGroupId(spec.getWhiteGroupId())
                 .redGroupId(spec.getRedGroupId())
+                .mainCombinationId(spec.getMainCombinationId())
+                .bonusCombinationId(spec.getBonusCombinationId())
+                .playTypeCounts(new java.util.LinkedHashMap<>(spec.getPlayTypeCounts()))
                 .excludeLastDrawNumbers(spec.isExcludeLastDrawNumbers())
                 .build();
     }
@@ -151,6 +139,13 @@ public class GeneratorSpecService {
     private Long requireGameModeId(Long gameModeId) {
         if (gameModeId == null) throw new BadRequestException("gameModeId is required");
         return gameModeId;
+    }
+
+    private java.util.Map<com.lotteryapp.lottery.domain.gamemode.PlayType, Integer> validatePlayCounts(GameMode game, int count,
+            java.util.Map<com.lotteryapp.lottery.domain.gamemode.PlayType, Integer> requested) {
+        if (game.getRules() == null) throw new BadRequestException("Active rules are required to save generator selections");
+        try { return com.lotteryapp.lottery.domain.batch.generator.TicketGenerationRules.allocations(game.getRules(), count, requested); }
+        catch (IllegalArgumentException error) { throw new BadRequestException(error.getMessage()); }
     }
 
     private Long requireId(Long id) {

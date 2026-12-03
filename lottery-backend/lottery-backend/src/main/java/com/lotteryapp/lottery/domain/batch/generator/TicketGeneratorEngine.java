@@ -35,7 +35,9 @@ public class TicketGeneratorEngine {
                     spec.ticketCount(),
                     spec.whiteGroupId(),
                     spec.redGroupId(),
-                    spec.excludeLastDrawNumbers()
+                    spec.excludeLastDrawNumbers(),
+                    spec.mainCombination() == null ? null : spec.mainCombination().getId(),
+                    spec.bonusCombination() == null ? null : spec.bonusCombination().getId()
             );
 
             // usedCounts resets PER SPEC (anti-dominance per spec)
@@ -43,19 +45,22 @@ public class TicketGeneratorEngine {
             usedCounts.put(PoolType.WHITE, new HashMap<>());
             usedCounts.put(PoolType.RED, new HashMap<>());
 
+            var playTypes = TicketGenerationRules.playTypes(ctx.rules(), spec.ticketCount(), spec.playTypeCounts(), rng);
             for (int t = 1; t <= spec.ticketCount(); t++) {
                 List<Integer> whites = generatePool(ctx, spec, PoolType.WHITE, rng, usedCounts, specOut);
                 List<Integer> reds = generatePool(ctx, spec, PoolType.RED, rng, usedCounts, specOut);
 
+                TicketGenerationRules.validatePicks(ctx.rules(), whites, reds);
                 specOut.addTicket(new GeneratedSpecTicket(
                         t,
-                        new GeneratedPicks(whites, reds)
+                        new GeneratedPicks(whites, reds),
+                        playTypes.get(t - 1)
                 ));
             }
 
             // Promote spec warnings to batch warnings (helps UI show “something happened”)
             if (!specOut.getWarnings().isEmpty()) {
-                out.warn("Spec " + specNumber + ": one or more pools relaxed exclusions or fell back to quick pick.");
+                out.warn("Spec " + specNumber + ": one or more requested selections required a fallback; see spec warnings.");
             }
 
             out.addSpecResult(specOut);
@@ -88,29 +93,33 @@ public class TicketGeneratorEngine {
         // Decide per pool:
         // - if group missing => quick pick
         // - if group present => weighted for this pool
+        var combination = spec.combinationFor(poolType);
+        if (combination != null) {
+            if (combination.getPickCount() != pickCount) throw new IllegalArgumentException("Combination pick count does not match the pool");
+            var analyzed = poolType == PoolType.WHITE ? ctx.analyzedWhiteBalls() : ctx.analyzedRedBalls();
+            if (analyzed == null) throw new IllegalArgumentException("Requested tier analysis is not ready");
+            var valid = analyzed.stream().filter(b -> b.getNumberValue() >= min && b.getNumberValue() <= max).toList();
+            var buckets = TierBuckets.fromNumberBalls(valid, excluded);
+            return combinationCount(poolType, pickCount, allowRepeats, ordered,
+                    combination.getHotCount(), combination.getMidCount(), combination.getColdCount(),
+                    buckets, rng, usedCounts.get(poolType), ctx.options(), specOut);
+        }
         TicketGroup group = spec.groupFor(poolType);
         if (group == null) {
             return quickPick(min, max, pickCount, allowRepeats, ordered, excluded, rng, specOut, poolType);
         }
 
         if (group.getPoolType() != poolType) {
-            specOut.warn(poolType + ": group poolType mismatch; falling back to quick pick for this pool.");
-            return quickPick(min, max, pickCount, allowRepeats, ordered, excluded, rng, specOut, poolType);
+            throw new IllegalArgumentException("Legacy group pool does not match the requested pool");
         }
 
         List<NumberBall> balls = (poolType == PoolType.WHITE) ? ctx.whiteBalls() : ctx.redBalls();
         if (balls == null) {
-            specOut.warn(poolType + ": tier list missing; falling back to quick pick for this pool.");
-            return quickPick(min, max, pickCount, allowRepeats, ordered, excluded, rng, specOut, poolType);
+            throw new IllegalArgumentException("Legacy tier inventory is unavailable");
         }
 
-        TierBuckets buckets = TierBuckets.fromNumberBalls(balls, excluded);
-
-        // If Hot+Mid empty, treat as quick pick for this pool
-        if (buckets.hot.isEmpty() && buckets.mid.isEmpty()) {
-            specOut.warn(poolType + ": Hot+Mid empty; treating pool as quick pick (all cold).");
-            return quickPick(min, max, pickCount, allowRepeats, ordered, excluded, rng, specOut, poolType);
-        }
+        TierBuckets buckets = TierBuckets.fromNumberBalls(balls.stream()
+                .filter(b -> b.getNumberValue() >= min && b.getNumberValue() <= max).toList(), excluded);
 
         if (group.getGroupMode() == GroupMode.COUNT) {
             return groupWeightedCount(
@@ -141,21 +150,23 @@ public class TicketGeneratorEngine {
             PoolType poolType
     ) {
         List<Integer> candidates = new ArrayList<>();
-        for (int v = min; v <= max; v++) {
-            if (!excluded.contains(v)) candidates.add(v);
+        for (long v = min; v <= max; v++) {
+            if (!excluded.contains((int) v)) candidates.add((int) v);
         }
 
         if (!allowRepeats && candidates.size() < pickCount) {
             specOut.warn(poolType + ": exclusions made quick pick impossible; relaxing exclusions for this pool.");
             candidates.clear();
-            for (int v = min; v <= max; v++) candidates.add(v);
+            for (long v = min; v <= max; v++) candidates.add((int) v);
         }
 
         if (candidates.isEmpty()) {
             specOut.warn(poolType + ": no candidates available; relaxing exclusions for this pool.");
-            for (int v = min; v <= max; v++) candidates.add(v);
+            for (long v = min; v <= max; v++) candidates.add((int) v);
         }
 
+        if (candidates.isEmpty() || !allowRepeats && candidates.size() < pickCount)
+            throw new IllegalArgumentException(poolType + ": active rules cannot produce a full ticket");
         List<Integer> picks = new ArrayList<>(pickCount);
 
         if (allowRepeats) {
@@ -167,11 +178,7 @@ public class TicketGeneratorEngine {
             picks.addAll(candidates.subList(0, pickCount));
         }
 
-        // Sorting rule:
-        // ordered=true => sort ascending
-        if (ordered) {
-            Collections.sort(picks);
-        }
+        finishOrder(picks, ordered, rng);
 
         return picks;
     }
@@ -192,32 +199,31 @@ public class TicketGeneratorEngine {
             GeneratorOptions options,
             GeneratedSpecResult specOut
     ) {
-        int hotN = safeNullable(group.getHotCount());
-        int midN = safeNullable(group.getMidCount());
-        int coldN = safeNullable(group.getColdCount());
+        int hot = Math.max(0, safeNullable(group.getHotCount()));
+        int mid = Math.max(0, safeNullable(group.getMidCount()));
+        int cold = Math.max(0, safeNullable(group.getColdCount()));
+        if ((long) hot + mid + cold != pickCount)
+            specOut.warn(poolType + ": legacy COUNT mix adjusted to the active pick count.");
+        hot = Math.min(hot, pickCount);
+        mid = Math.min(mid, pickCount - hot);
+        cold = pickCount - hot - mid;
+        return combinationCount(poolType, pickCount, allowRepeats, ordered, hot, mid, cold,
+                buckets, rng, usedCount, options, specOut);
+    }
 
-        if (hotN + midN + coldN != pickCount) {
-            specOut.warn(poolType + ": COUNT group does not match pickCount; attempting tier fall-down fill.");
-        }
-
-        List<Integer> picks = new ArrayList<>(pickCount);
-
-        pickFromTierWithFallback(poolType, Tier.HOT, hotN, allowRepeats, picks, buckets, rng, usedCount, options, specOut);
-        pickFromTierWithFallback(poolType, Tier.MID, midN, allowRepeats, picks, buckets, rng, usedCount, options, specOut);
-        pickFromTierWithFallback(poolType, Tier.COLD, coldN, allowRepeats, picks, buckets, rng, usedCount, options, specOut);
-
-        while (picks.size() < pickCount) {
-            boolean ok = pickOneWeighted(poolType, allowRepeats, picks, buckets.hot, rng, usedCount, options)
-                    || pickOneWeighted(poolType, allowRepeats, picks, buckets.mid, rng, usedCount, options)
-                    || pickOneWeighted(poolType, allowRepeats, picks, buckets.cold, rng, usedCount, options);
-
-            if (!ok) {
-                specOut.warn(poolType + ": unable to fill remaining picks; bucket candidates empty.");
-                break;
-            }
-        }
-
-        if (ordered) Collections.sort(picks);
+    private List<Integer> combinationCount(PoolType pool, int picksRequired, boolean repeats, boolean ordered,
+            int hot, int mid, int cold, TierBuckets buckets, Random rng, Map<Integer, Integer> used,
+            GeneratorOptions options, GeneratedSpecResult output) {
+        int available = buckets.hot.size() + buckets.mid.size() + buckets.cold.size();
+        if (available == 0 || !repeats && available < picksRequired)
+            throw new IllegalArgumentException(pool + ": not enough eligible numbers after exclusions");
+        List<Integer> picks = new ArrayList<>(picksRequired);
+        pickFromTierWithFallback(pool, Tier.HOT, hot, repeats, picks, buckets, rng, used, options, output);
+        pickFromTierWithFallback(pool, Tier.MID, mid, repeats, picks, buckets, rng, used, options, output);
+        pickFromTierWithFallback(pool, Tier.COLD, cold, repeats, picks, buckets, rng, used, options, output);
+        if (picks.size() != picksRequired)
+            throw new IllegalArgumentException(pool + ": unable to produce the complete requested ticket");
+        finishOrder(picks, ordered, rng);
         return picks;
     }
 
@@ -246,13 +252,13 @@ public class TicketGeneratorEngine {
                 case HOT -> pickOneWeighted(poolType, allowRepeats, picks, buckets.mid, rng, usedCount, options)
                         || pickOneWeighted(poolType, allowRepeats, picks, buckets.cold, rng, usedCount, options);
                 case MID -> pickOneWeighted(poolType, allowRepeats, picks, buckets.cold, rng, usedCount, options);
-                case COLD -> false;
+                case COLD -> pickOneWeighted(poolType, allowRepeats, picks, buckets.all(), rng, usedCount, options);
             };
 
             if (!fallbackOk) {
-                specOut.warn(poolType + ": tier " + tier + " empty after exclusions; unable to fill requested count.");
-                return;
+                throw new IllegalArgumentException(poolType + ": cannot fill tier " + tier + " using its allowed fallback tiers");
             }
+            specOut.warn(poolType + ": tier " + tier + " was short; used its fallback tiers.");
         }
     }
 
@@ -308,7 +314,7 @@ public class TicketGeneratorEngine {
             }
         }
 
-        if (ordered) Collections.sort(picks);
+        finishOrder(picks, ordered, rng);
         return picks;
     }
 
@@ -386,9 +392,8 @@ public class TicketGeneratorEngine {
         buckets.mid.forEach(b -> all.add(b.getNumberValue()));
         buckets.cold.forEach(b -> all.add(b.getNumberValue()));
 
-        if (!allowRepeats && all.size() < pickCount) {
-            specOut.warn(poolType + ": not enough candidates even after fallback; cannot satisfy pickCount.");
-            return List.of();
+        if (all.isEmpty() || !allowRepeats && all.size() < pickCount) {
+            throw new IllegalArgumentException(poolType + ": not enough eligible candidates for a full ticket");
         }
 
         List<Integer> picks = new ArrayList<>(pickCount);
@@ -402,7 +407,7 @@ public class TicketGeneratorEngine {
             picks.addAll(all.subList(0, pickCount));
         }
 
-        if (ordered) Collections.sort(picks);
+        finishOrder(picks, ordered, rng);
         return picks;
     }
 
@@ -419,6 +424,12 @@ public class TicketGeneratorEngine {
             this.hot = hot;
             this.mid = mid;
             this.cold = cold;
+        }
+
+        List<NumberBall> all() {
+            List<NumberBall> result = new ArrayList<>(hot.size() + mid.size() + cold.size());
+            result.addAll(hot); result.addAll(mid); result.addAll(cold);
+            return result;
         }
 
         static TierBuckets fromNumberBalls(List<NumberBall> balls, Set<Integer> excluded) {
@@ -438,6 +449,11 @@ public class TicketGeneratorEngine {
                     byTier.getOrDefault(Tier.COLD, List.of())
             );
         }
+    }
+
+    private void finishOrder(List<Integer> picks, boolean ordered, Random random) {
+        if (ordered) Collections.shuffle(picks, random);
+        else Collections.sort(picks);
     }
 
     private int safeInt(Integer v) { return v == null ? 0 : v; }

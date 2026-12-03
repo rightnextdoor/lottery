@@ -33,6 +33,16 @@ public class SavedGeneratorSpec {
 
     @Column(name = "red_group_id")
     private Long redGroupId;
+    private Long mainCombinationId;
+    private Long bonusCombinationId;
+
+    @ElementCollection
+    @CollectionTable(name = "generator_spec_play_type_count", joinColumns = @JoinColumn(name = "generator_spec_id"))
+    @MapKeyEnumerated(EnumType.STRING)
+    @MapKeyColumn(name = "play_type", length = 20)
+    @Column(name = "ticket_count")
+    @Builder.Default
+    private java.util.Map<com.lotteryapp.lottery.domain.gamemode.PlayType, Integer> playTypeCounts = new java.util.EnumMap<>(com.lotteryapp.lottery.domain.gamemode.PlayType.class);
 
     @Column(name = "exclude_last_draw_numbers", nullable = false)
     private boolean excludeLastDrawNumbers;

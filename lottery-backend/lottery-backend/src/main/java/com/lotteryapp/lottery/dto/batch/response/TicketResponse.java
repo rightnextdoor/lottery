@@ -11,5 +11,7 @@ public record TicketResponse(
         Long redGroupId,
         List<TicketPickResponse> picks,
         com.lotteryapp.lottery.domain.gamemode.PlayType playType,
-        String originalGenerationChoicesJson
+        String originalGenerationChoicesJson,
+        Long mainCombinationId,
+        Long bonusCombinationId
 ) {}

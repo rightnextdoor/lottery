@@ -1,10 +1,8 @@
 package com.lotteryapp.lottery.dto.batch.request;
 
+import com.lotteryapp.lottery.domain.gamemode.PlayType;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.*;
 
-public record SavedTicketRequest(
-        @Min(1) int ticketNumber,
-        @NotNull @Valid SavedPicksRequest picks
-) {}
+public record SavedTicketRequest(@NotNull @Min(1) Integer ticketNumber,
+        @NotNull @Valid SavedPicksRequest picks, PlayType playType) {}
