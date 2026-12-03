@@ -8,4 +8,4 @@ public record TierAnalysisStatusResponse(String analysisId, Long gameModeId, lon
         long settingsRevision, int calculationVersion, String drawSlot, LocalDate startDate, LocalDate endDate,
         LocalDate targetEndDate, LocalDate processedThrough, long processedDraws, long rangeDraws,
         TierAnalysis.Status status, boolean ready, int hotPercent, int midPercent, int coldPercent,
-        String message, Map<String, Object> history) {}
+        String message, Map<String, Object> history, long generation, LocalDate dirtyFrom, long inputRevision) {}

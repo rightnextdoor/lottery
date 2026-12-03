@@ -31,6 +31,7 @@ public class TierAnalysisCoordinator {
     private final HistoryCoverageService coverage;
     private final DrawScheduleService schedules;
     private final EntityManager entityManager;
+    private final TierAnalysisInvalidationService invalidation;
     private final JsonMapper mapper = JsonMapper.builder().build();
 
     public record Range(Long gameModeId, long formatVersion, LocalDate start, LocalDate end, String slot) {}
@@ -69,8 +70,8 @@ public class TierAnalysisCoordinator {
         if (game.getFormatVersion() != range.formatVersion()) throw new BadRequestException("Rules changed; request the analysis again");
         var configured = settings.findById(game.getId()).orElse(null);
         long revision = configured == null ? 0 : configured.getRevision();
-        String key = key(game.getId() + "|" + game.getFormatVersion() + "|" + range.slot() + "|"
-                + range.start() + "|" + revision + "|" + CALCULATION_VERSION);
+        String key = TierAnalysisIdentity.key(game.getId(), game.getFormatVersion(), range.slot(), range.start(),
+                revision, CALCULATION_VERSION);
         var analysis = analyses.findLockedById(key).orElse(null);
         if (analysis == null) {
             var rules = game.getRules();
@@ -97,13 +98,12 @@ public class TierAnalysisCoordinator {
             if (analysis.getInputRevision() != game.getTierInputRevision()
                     || !calendar.equals(analysis.getCalendarFingerprint())) {
                 analysis.setCalendarFingerprint(calendar);
-                reset(analysis, game.getTierInputRevision());
+                analysis.setInputRevision(game.getTierInputRevision());
+                invalidation.queueFrom(analysis, analysis.getStartDate(), "Tier inputs changed");
             }
             if (range.end().isAfter(analysis.getEndDate())) {
                 analysis.setEndDate(range.end());
-                analysis.setGeneration(analysis.getGeneration() + 1);
-                analysis.setStatus(TierAnalysis.Status.QUEUED);
-                analysis.setLeaseToken(null); analysis.setLeaseUntil(null); analysis.setNextAttemptAt(Instant.now());
+                invalidation.queueFrom(analysis, range.end(), "Extending the requested analysis range");
             }
         }
         return key;
@@ -124,28 +124,61 @@ public class TierAnalysisCoordinator {
     }
 
     @Transactional
-    public boolean step(String id, String token) {
+    public void reconcile(Long gameId) {
+        var game = games.findLockedById(gameId).orElse(null);
+        if (game == null || game.getLifecycle() != GameLifecycle.ACTIVE || game.getRules() == null) return;
+        var configured = settings.findById(gameId).orElse(null);
+        if (configured != null) invalidation.settingsChanged(game, configured);
+        invalidation.calendarChanged(game, coverage.fingerprint(game));
+        long revision = configured == null ? 0 : configured.getRevision();
+        for (var a : analyses.findByGameModeIdAndFormatVersionOrderById(gameId, game.getFormatVersion())) {
+            if (a.getSettingsRevision() != revision || a.getStatus() == TierAnalysis.Status.STALE) continue;
+            if (a.getInputRevision() != game.getTierInputRevision()) {
+                a.setInputRevision(game.getTierInputRevision());
+                invalidation.queueFrom(a, a.getStartDate(), "Recovering accepted draw changes");
+            }
+            LocalDate latest = draws.latestTierDrawDate(gameId, game.getFormatVersion(), a.getDrawSlot(), coverage.latestCompleted(game));
+            if (latest != null && latest.isAfter(a.getEndDate())) {
+                a.setEndDate(latest);
+                invalidation.queueFrom(a, latest, "Recovering newer stored draws");
+            }
+        }
+    }
+
+    @Transactional
+    public Long claim(String id, String token) {
+        var gameId = analyses.findGameId(id).orElse(null);
+        if (gameId == null || games.findLockedById(gameId).isEmpty()) return null;
+        var a = analyses.findLockedById(id).orElse(null);
+        Instant now = Instant.now();
+        if (a == null || !List.of(TierAnalysis.Status.QUEUED, TierAnalysis.Status.BUILDING,
+                TierAnalysis.Status.WAITING_HISTORY, TierAnalysis.Status.FAILED).contains(a.getStatus())
+                || a.getNextAttemptAt() != null && a.getNextAttemptAt().isAfter(now)
+                || a.getLeaseUntil() != null && a.getLeaseUntil().isAfter(now)) return null;
+        a.setLeaseToken(token); a.setLeaseUntil(now.plusSeconds(60));
+        return a.getGeneration();
+    }
+
+    @Transactional
+    public boolean step(String id, String token, long generation) {
         var gameId = analyses.findGameId(id).orElse(null);
         if (gameId == null) return false;
         var game = games.findLockedById(gameId).orElse(null);
         if (game == null) return false;
         var a = analyses.findLockedById(id).orElse(null);
-        if (a == null) return false;
+        if (a == null || !token.equals(a.getLeaseToken()) || a.getGeneration() != generation) return false;
         var configured = settings.findById(gameId).orElse(null);
         if (game.getLifecycle() != GameLifecycle.ACTIVE || game.getFormatVersion() != a.getFormatVersion()
                 || (configured == null ? 0 : configured.getRevision()) != a.getSettingsRevision()) {
-            a.setStatus(TierAnalysis.Status.STALE); a.setLeaseToken(null); a.setLeaseUntil(null);
+            a.setStatus(TierAnalysis.Status.STALE); release(a, 0);
             a.setMessage("Rules or tier assignment settings changed"); return false;
         }
-        if (a.getStatus() == TierAnalysis.Status.READY || a.getStatus() == TierAnalysis.Status.INCOMPLETE) return false;
-        if (a.getLeaseToken() != null && !a.getLeaseToken().equals(token)
-                && a.getLeaseUntil() != null && a.getLeaseUntil().isAfter(Instant.now())) return false;
         String calendar = coverage.fingerprint(game);
         if (a.getInputRevision() != game.getTierInputRevision() || !calendar.equals(a.getCalendarFingerprint())) {
-            a.setCalendarFingerprint(calendar);
-            reset(a, game.getTierInputRevision());
+            a.setCalendarFingerprint(calendar); a.setInputRevision(game.getTierInputRevision());
+            invalidation.queueFrom(a, a.getStartDate(), "Recovering changed tier inputs"); return false;
         }
-        a.setLeaseToken(token); a.setLeaseUntil(Instant.now().plusSeconds(60));
+        rewind(a);
         if (schedules.slots(game).stream().filter(s -> s.slotKey().equals(a.getDrawSlot()))
                 .allMatch(s -> s.drawDays().isEmpty())) {
             a.setStatus(TierAnalysis.Status.WAITING_HISTORY);
@@ -218,15 +251,59 @@ public class TierAnalysisCoordinator {
         return true;
     }
 
+    private void rewind(TierAnalysis a) {
+        LocalDate dirty = a.getDirtyFrom();
+        if (dirty == null) return;
+        if (a.getProcessedThrough() == null || dirty.isAfter(a.getProcessedThrough())) {
+            a.setDirtyFrom(null); return;
+        }
+        var checkpoint = snapshots.findTopByAnalysisIdAndDrawDateLessThanAndCheckpointJsonIsNotNullOrderByDrawDateDesc(a.getId(), dirty);
+        var state = checkpoint.map(s -> mapper.readValue(s.getCheckpointJson(), TierReplayState.class))
+                .orElseGet(() -> TierReplayState.initial(a));
+        LocalDate prefixStart = checkpoint.map(s -> s.getDrawDate().plusDays(1)).orElse(a.getStartDate());
+        if (prefixStart.isBefore(dirty)) {
+            var prefix = snapshots.findByAnalysisIdAndDrawDateBetweenOrderByDrawDateAsc(
+                    a.getId(), prefixStart, dirty.minusDays(1), PageRequest.of(0, BATCH_SIZE));
+            for (var snapshot : prefix)
+                state.advance(winners(snapshot.getWinningTiersJson()), snapshot.getDrawDate(),
+                        new TierCutoffs(a.getHotPercent(), a.getMidPercent()));
+        }
+        Map<String, Long> removed = new HashMap<>();
+        for (var frequency : snapshots.mainFrequenciesFrom(a.getId(), dirty))
+            removed.put(PoolType.WHITE + ":" + frequency.getCombinationId(), frequency.getOccurrences());
+        for (var frequency : snapshots.bonusFrequenciesFrom(a.getId(), dirty))
+            removed.put(PoolType.RED + ":" + frequency.getCombinationId(), frequency.getOccurrences());
+        for (var total : statistics.findByAnalysisId(a.getId())) {
+            long remaining = total.getOccurrences() - removed.getOrDefault(total.getPoolType() + ":" + total.getCombinationId(), 0L);
+            if (remaining < 0) throw new IllegalStateException("Tier combination aggregate is inconsistent with saved snapshots");
+            total.setOccurrences(remaining);
+        }
+        var last = snapshots.findTopByAnalysisIdAndDrawDateLessThanOrderByDrawDateDesc(a.getId(), dirty);
+        a.setProcessedThrough(last.map(DrawTierSnapshot::getDrawDate).orElse(null));
+        a.setProcessedDraws(last.map(DrawTierSnapshot::getDrawOrdinal).orElse(0L));
+        a.setStateJson(mapper.writeValueAsString(state));
+        snapshots.deleteSuffix(a.getId(), dirty);
+        a.setDirtyFrom(null);
+    }
+
     @Transactional
-    public void failed(String id, String token, String reason) {
-        var gameId = analyses.findGameId(id).orElse(null);
-        if (gameId == null || games.findLockedById(gameId).isEmpty()) return;
-        analyses.findLockedById(id).filter(a -> token.equals(a.getLeaseToken()) || a.getLeaseToken() == null).ifPresent(a -> {
+    public void failed(String id, String token, long generation, String reason) {
+        withLease(id, token, generation, a -> {
             a.setStatus(TierAnalysis.Status.FAILED);
             a.setMessage(reason == null ? "Tier analysis failed" : reason.substring(0, Math.min(1900, reason.length())));
             release(a, 30);
         });
+    }
+
+    @Transactional
+    public void releaseWork(String id, String token, long generation) {
+        withLease(id, token, generation, a -> release(a, 0));
+    }
+
+    private void withLease(String id, String token, long generation, java.util.function.Consumer<TierAnalysis> action) {
+        var gameId = analyses.findGameId(id).orElse(null);
+        if (gameId == null || games.findLockedById(gameId).isEmpty()) return;
+        analyses.findLockedById(id).filter(a -> token.equals(a.getLeaseToken()) && a.getGeneration() == generation).ifPresent(action);
     }
 
     private void release(TierAnalysis a, int delay) {
@@ -241,9 +318,4 @@ public class TierAnalysisCoordinator {
         return count + ":" + hot + ":" + mid + ":" + cold;
     }
 
-    private static String key(String input) {
-        try { return HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
-                .digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8))); }
-        catch (java.security.NoSuchAlgorithmException error) { throw new IllegalStateException(error); }
-    }
 }

@@ -10,9 +10,12 @@ import java.util.*;
 @Service
 public class DrawScheduleService {
     private final com.lotteryapp.lottery.repository.DrawResultRepository drawRepository;
+    private final TierAnalysisInvalidationService tierInvalidation;
 
-    public DrawScheduleService(com.lotteryapp.lottery.repository.DrawResultRepository _drawRepository) {
+    public DrawScheduleService(com.lotteryapp.lottery.repository.DrawResultRepository _drawRepository,
+                               TierAnalysisInvalidationService tierInvalidation) {
         drawRepository = _drawRepository;
+        this.tierInvalidation = tierInvalidation;
     }
     public record ScheduledDraw(LocalDate drawDate, String drawSlot, String label,
                                 LocalTime drawTimeLocal, String drawTimeZoneId, Instant drawAt) {}
@@ -137,7 +140,9 @@ public class DrawScheduleService {
     public void remapLegacyDraws(GameMode _mode) {
         if (_mode.getDrawTimeSlots().isEmpty()) return;
         if (_mode.getDrawTimeSlots().stream().anyMatch(slot -> DrawTimeSlot.DEFAULT.equals(slot.getSlotKey()))) return;
+        List<TierAnalysisInvalidationService.SlotChange> changes = new ArrayList<>();
         for (var draw : drawRepository.findAllByGameModeIdAndDrawSlot(_mode.getId(), DrawTimeSlot.DEFAULT)) {
+            String previousSlot = draw.getDrawSlot();
             List<DrawTimeSlotDto> candidates = slots(_mode);
             if (candidates.size() == 1) {
                 draw.setDrawSlot(candidates.get(0).slotKey());
@@ -145,7 +150,10 @@ public class DrawScheduleService {
             } else {
                 draw.setDrawSlot(DrawTimeSlot.UNASSIGNED);
             }
+            if (draw.getFormatVersion() == _mode.getFormatVersion())
+                changes.add(new TierAnalysisInvalidationService.SlotChange(draw.getDrawDate(), previousSlot, draw.getDrawSlot()));
         }
+        tierInvalidation.slotsChanged(_mode, changes);
     }
 
     private List<ScheduledDraw> candidates(GameMode _mode, LocalDate _start, int _days) {

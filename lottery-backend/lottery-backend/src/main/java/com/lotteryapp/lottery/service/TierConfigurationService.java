@@ -27,6 +27,7 @@ public class TierConfigurationService {
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
     private final EntityManager entityManager;
+    private final TierAnalysisInvalidationService tierInvalidation;
 
     @Transactional
     public TierCombinationsResponse combinations(Long gameModeId) {
@@ -94,6 +95,7 @@ public class TierConfigurationService {
         if (changed) {
             if (newSettings) entityManager.persist(saved);
             entityManager.flush();
+            tierInvalidation.settingsChanged(game, saved);
             events.publishEvent(new TierAssignmentSettingsChanged(game.getId(), saved.getRevision()));
         }
         return response(game.getId(), saved, changed);

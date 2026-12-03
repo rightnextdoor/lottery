@@ -20,9 +20,10 @@ public interface GameModeRepository extends JpaRepository<GameMode, Long> {
             + "and h.status = com.lotteryapp.lottery.domain.history.HistoryImportStatus.COMPLETE) "
             + "and (select count(a) from TierAnalysis a where a.gameModeId = g.id and a.formatVersion = g.formatVersion "
             + "and a.startDate = g.rules.formatStartDate and a.calculationVersion = 1 "
+            + "and a.status <> :stale "
             + "and a.settingsRevision = coalesce((select s.revision from TierAssignmentSettings s where s.gameModeId = g.id), 0)) "
             + "< case when size(g.drawTimeSlots) = 0 then 1 else size(g.drawTimeSlots) end order by g.id")
-    List<Long> findTierDefaultCandidates(Pageable pageable);
+    List<Long> findTierDefaultCandidates(com.lotteryapp.lottery.domain.numbers.tier.TierAnalysis.Status stale, Pageable pageable);
 
     @Query("select s.slotKey from GameMode g join g.drawTimeSlots s where g.id = :id order by s.slotKey")
     List<String> findTierSlotKeys(Long id);

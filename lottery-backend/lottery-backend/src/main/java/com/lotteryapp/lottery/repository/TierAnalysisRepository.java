@@ -20,6 +20,11 @@ public interface TierAnalysisRepository extends JpaRepository<TierAnalysis, Stri
     @Query("select a.gameModeId from TierAnalysis a where a.id = :id")
     Optional<Long> findGameId(String id);
 
+    List<TierAnalysis> findByGameModeIdAndFormatVersionOrderById(Long gameModeId, long formatVersion);
+
+    @Query("select distinct a.gameModeId from TierAnalysis a where a.gameModeId > :after order by a.gameModeId")
+    List<Long> findMaintenanceGameIds(Long after, Pageable pageable);
+
     @Modifying
     @Query("delete from TierAnalysis a where a.gameModeId = :gameModeId")
     void deleteForGame(Long gameModeId);

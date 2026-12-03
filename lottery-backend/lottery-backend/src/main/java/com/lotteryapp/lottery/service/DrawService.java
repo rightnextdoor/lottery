@@ -52,6 +52,7 @@ public class DrawService {
     private final HistoryImportService historyImports;
     private final HistoryCoverageService historyCoverage;
     private final SynchronizationService synchronization;
+    private final TierAnalysisInvalidationService tierInvalidation;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -66,7 +67,8 @@ public class DrawService {
             DrawScheduleService scheduleService,
             RuleChangeService changeService,
             jakarta.persistence.EntityManager entityManager,
-            HistoryImportService historyImports, HistoryCoverageService historyCoverage, SynchronizationService synchronization
+            HistoryImportService historyImports, HistoryCoverageService historyCoverage, SynchronizationService synchronization,
+            TierAnalysisInvalidationService tierInvalidation
     ) {
         this.gameModeRepository = gameModeRepository;
         this.drawResultRepository = drawResultRepository;
@@ -79,6 +81,7 @@ public class DrawService {
         this.entityManager = entityManager;
         this.historyImports = historyImports; this.historyCoverage = historyCoverage;
         this.synchronization = synchronization;
+        this.tierInvalidation = tierInvalidation;
     }
 
     @Transactional
@@ -138,8 +141,9 @@ public class DrawService {
                 mode.getId(), stored.getDrawDate(), slot).isPresent()) {
             throw new BadRequestException("A result already exists for this date and time slot");
         }
+        String previousSlot = stored.getDrawSlot();
         stored.setDrawSlot(slot);
-        mode.setTierInputRevision(Math.incrementExact(mode.getTierInputRevision()));
+        tierInvalidation.slotChanged(mode, stored.getDrawDate(), previousSlot, slot);
         stored.setDrawTimeLocal(scheduleService.timeFor(mode, slot));
         return ApiResponse.ok("Draw time slot assigned", toDrawResponse(drawResultRepository.save(stored)));
     }
@@ -470,6 +474,7 @@ public class DrawService {
         GameMode mode = requireMode(plan.gameModeId());
         var job = historyImports.lease(mode, plan);
         int blocked = 0;
+        List<DrawResult> changedDraws = new ArrayList<>();
         for (IngestedDraw draw : page) {
             if (draw.getDrawDate() == null || draw.getDrawDate().isBefore(job.getRangeStart()) || draw.getDrawDate().isAfter(job.getRangeEnd())) continue;
             String slot = resolveIngestedSlot(mode, draw);
@@ -479,9 +484,10 @@ public class DrawService {
                 if (existing.get().getFormatVersion() != plan.formatVersion()) blocked++;
                 continue;
             }
-            saveOfficialFromIngestion(mode, draw);
+            changedDraws.add(saveOfficialFromIngestion(mode, draw));
             job.setInsertedDraws(job.getInsertedDraws() + 1); job.setDerivedStateDirty(true);
         }
+        tierInvalidation.acceptedChanges(mode, changedDraws);
         drawResultRepository.flush();
         var state = historyCoverage.coverage(mode, job.getRangeStart(), job.getRangeEnd(), null);
         job.setAvailableDraws(state.available()); job.setExpectedDraws(state.expected()); job.setMissingDraws(state.missing().size());
@@ -503,6 +509,7 @@ public class DrawService {
         if (plan.kind() == com.lotteryapp.lottery.domain.history.SynchronizationJob.Kind.PUBLICATION && existing.isPresent()) return;
         boolean added = existing.isEmpty();
         DrawResult saved = saveOfficialFromIngestion(mode, incoming);
+        tierInvalidation.acceptedChanges(mode, List.of(saved));
         var conflict = drawConflictRepository.findByDrawResultId(saved.getId());
         if (saved.getOrigin() == DrawOrigin.MANUAL && conflict.isPresent()) {
             if (conflict.get().effectiveDecision() == ConflictDecision.UNRESOLVED) job.setConflicted(job.getConflicted() + 1);
@@ -719,16 +726,6 @@ public class DrawService {
     }
 
     private void replacePicks(DrawResult draw, List<Integer> white, List<Integer> red) {
-        var mode = draw.getGameMode();
-        if (!sameNumbers(mode, draw.getPicks().stream()
-                        .filter(p -> p.getPoolType() == com.lotteryapp.lottery.domain.numbers.PoolType.WHITE)
-                        .sorted(Comparator.comparingInt(DrawPick::getPosition)).map(DrawPick::getNumberValue).toList(),
-                draw.getPicks().stream()
-                        .filter(p -> p.getPoolType() == com.lotteryapp.lottery.domain.numbers.PoolType.RED)
-                        .sorted(Comparator.comparingInt(DrawPick::getPosition)).map(DrawPick::getNumberValue).toList(),
-                normalize(white), normalize(red))) {
-            mode.setTierInputRevision(Math.incrementExact(mode.getTierInputRevision()));
-        }
         Map<String, DrawPick> existing = draw.getPicks().stream().collect(Collectors.toMap(
                 pick -> pick.getPoolType() + ":" + pick.getPosition(), pick -> pick));
         Set<String> retained = new HashSet<>();
@@ -810,6 +807,7 @@ public class DrawService {
 
     private void onDrawActiveForNumberBalls(GameMode mode, List<DrawResult> draws) {
         if (draws == null || draws.stream().noneMatch(DrawResult::isActiveValuesChanged)) return;
+        tierInvalidation.acceptedChanges(mode, draws);
         LocalDate today = LocalDate.now(RuleChangeService.zoneFor(mode));
         List<DrawResult> history = drawResultRepository.findByGameModeIdOrderByDrawDateDesc(mode.getId(), Pageable.unpaged())
                 .stream().filter(draw -> !draw.getDrawDate().isAfter(today)

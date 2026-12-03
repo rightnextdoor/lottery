@@ -9,6 +9,9 @@ import java.util.*;
 public interface DrawTierSnapshotRepository extends JpaRepository<DrawTierSnapshot, Long> {
     Optional<DrawTierSnapshot> findTopByAnalysisIdAndDrawDateLessThanEqualAndCheckpointJsonIsNotNullOrderByDrawDateDesc(
             String analysisId, LocalDate end);
+    Optional<DrawTierSnapshot> findTopByAnalysisIdAndDrawDateLessThanAndCheckpointJsonIsNotNullOrderByDrawDateDesc(
+            String analysisId, LocalDate end);
+    Optional<DrawTierSnapshot> findTopByAnalysisIdAndDrawDateLessThanOrderByDrawDateDesc(String analysisId, LocalDate end);
     List<DrawTierSnapshot> findByAnalysisIdAndDrawDateBetweenOrderByDrawDateAsc(
             String analysisId, LocalDate start, LocalDate end, Pageable pageable);
     Page<DrawTierSnapshot> findByAnalysisIdAndDrawDateLessThanEqual(
@@ -22,6 +25,14 @@ public interface DrawTierSnapshotRepository extends JpaRepository<DrawTierSnapsh
     @Query("select s.bonusCombinationId as combinationId, count(s) as occurrences from DrawTierSnapshot s "
             + "where s.analysisId = :id and s.drawDate <= :end and s.bonusCombinationId is not null group by s.bonusCombinationId")
     List<Frequency> bonusFrequencies(String id, LocalDate end);
+    @Query("select s.mainCombinationId as combinationId, count(s) as occurrences from DrawTierSnapshot s "
+            + "where s.analysisId = :id and s.drawDate >= :start group by s.mainCombinationId")
+    List<Frequency> mainFrequenciesFrom(String id, LocalDate start);
+    @Query("select s.bonusCombinationId as combinationId, count(s) as occurrences from DrawTierSnapshot s "
+            + "where s.analysisId = :id and s.drawDate >= :start and s.bonusCombinationId is not null group by s.bonusCombinationId")
+    List<Frequency> bonusFrequenciesFrom(String id, LocalDate start);
+    @Modifying @Query("delete from DrawTierSnapshot s where s.analysisId = :id and s.drawDate >= :start")
+    void deleteSuffix(String id, LocalDate start);
     @Modifying @Query("delete from DrawTierSnapshot s where s.analysisId = :id")
     void deleteForAnalysis(String id);
     @Modifying @Query("delete from DrawTierSnapshot s where s.analysisId in (select a.id from TierAnalysis a where a.gameModeId = :game)")

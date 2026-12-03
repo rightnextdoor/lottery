@@ -245,7 +245,10 @@ public class HistoryImportService {
             GameMode mode = games.findById(id).orElseThrow(() -> new NotFoundException("GameMode not found"));
             return new LocalDate[] {mode.getTierRangeStartDate(), mode.getTierRangeEndDate()};
         });
-        requireReady(id, range[0], range[1], null, 0);
+        requireTierReady(id, range[0], range[1], null);
+    }
+    public void requireTierReady(Long id, LocalDate start, LocalDate end, String slot) {
+        requireReady(id, start, end, slot, 0);
     }
     public void requireReady(Long id, LocalDate start, LocalDate end, String slot, int latestCount) {
         Map<String, Object> result = readiness(id, start, end, slot, latestCount);

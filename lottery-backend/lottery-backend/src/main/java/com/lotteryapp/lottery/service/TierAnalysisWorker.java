@@ -22,6 +22,8 @@ public class TierAnalysisWorker {
     private final GameModeRepository games;
     private final ThreadPoolTaskExecutor executor;
     private final Set<String> running = ConcurrentHashMap.newKeySet();
+    private long recoveryCursor;
+    private boolean recoveryComplete;
 
     public TierAnalysisWorker(TierAnalysisCoordinator coordinator, TierAnalysisService service,
             TierAnalysisRepository analyses, GameModeRepository games,
@@ -43,7 +45,7 @@ public class TierAnalysisWorker {
 
     @Scheduled(fixedDelay = 60000, initialDelay = 30000)
     public void defaults() {
-        for (Long id : games.findTierDefaultCandidates(PageRequest.of(0, 2))) {
+        for (Long id : games.findTierDefaultCandidates(TierAnalysis.Status.STALE, PageRequest.of(0, 2))) {
             try {
                 var slots = games.findTierSlotKeys(id);
                 if (slots.isEmpty()) slots = List.of("DEFAULT");
@@ -56,18 +58,38 @@ public class TierAnalysisWorker {
         }
     }
 
+    @Scheduled(fixedDelay = 10000, initialDelay = 1000)
+    public void recover() {
+        if (recoveryComplete) return;
+        var gameIds = analyses.findMaintenanceGameIds(recoveryCursor, PageRequest.of(0, 2));
+        if (gameIds.isEmpty()) { recoveryComplete = true; return; }
+        for (Long id : gameIds) {
+            try { coordinator.reconcile(id); }
+            catch (org.springframework.dao.DataAccessException error) { throw error; }
+            catch (RuntimeException error) { log.warn("Tier analysis recovery for game {} deferred: {}", id, error.getMessage()); }
+            recoveryCursor = id;
+        }
+    }
+
     private void run(String id) {
         String token = UUID.randomUUID().toString();
+        Long generation = null;
         try {
+            generation = coordinator.claim(id, token);
+            if (generation == null) return;
             int batches = 0;
-            while (coordinator.step(id, token)) {
+            while (coordinator.step(id, token, generation)) {
                 if (Thread.currentThread().isInterrupted()) return;
                 if (++batches >= 100) return;
             }
         } catch (RuntimeException error) {
             log.warn("Tier analysis {} failed: {}", id, error.getMessage());
-            try { coordinator.failed(id, token, error.getMessage()); }
+            try { if (generation != null) coordinator.failed(id, token, generation, error.getMessage()); }
             catch (RuntimeException recoveryError) { log.debug("Tier analysis will recover after its lease expires", recoveryError); }
-        } finally { running.remove(id); }
+        } finally {
+            try { if (generation != null) coordinator.releaseWork(id, token, generation); }
+            catch (RuntimeException error) { log.debug("Tier analysis lease will expire", error); }
+            running.remove(id);
+        }
     }
 }

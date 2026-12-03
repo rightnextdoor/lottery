@@ -40,13 +40,16 @@ public class GameModeService {
     private final org.springframework.transaction.PlatformTransactionManager transactions;
     private final HistoryImportService historyImports;
     private final RulesService rulesService;
+    private final TierAnalysisInvalidationService tierInvalidation;
+    private final HistoryCoverageService historyCoverage;
 
     public GameModeService(GameModeRepository gameModeRepository, JurisdictionRepository jurisdictionRepository,
             DrawScheduleService scheduleService, RuleChangeService changeService,
             com.lotteryapp.lottery.ingestion.IngestionService ingestionService, GameCatalogService catalogs,
             GameMergeService merges, GameRecordCleanupService cleanup,
             org.springframework.context.ApplicationEventPublisher events,
-            org.springframework.transaction.PlatformTransactionManager transactions, HistoryImportService historyImports, RulesService rulesService) {
+            org.springframework.transaction.PlatformTransactionManager transactions, HistoryImportService historyImports,
+            RulesService rulesService, TierAnalysisInvalidationService tierInvalidation, HistoryCoverageService historyCoverage) {
         this.gameModeRepository = gameModeRepository;
         this.jurisdictionRepository = jurisdictionRepository;
         this.scheduleService = scheduleService;
@@ -56,6 +59,7 @@ public class GameModeService {
         this.transactions = transactions;
         this.historyImports = historyImports;
         this.rulesService = rulesService;
+        this.tierInvalidation = tierInvalidation; this.historyCoverage = historyCoverage;
     }
 
     @Transactional
@@ -194,6 +198,7 @@ public class GameModeService {
             if (request.getDrawTimeSlots() != null || request.getDrawDays() != null || request.getDrawTimeLocal() != null || request.getDrawTimeZoneId() != null)
                 GameInformationProposals.manualEdited(gm, "drawTimeSlots", scheduleService.slots(gm));
         }
+        tierInvalidation.calendarChanged(gm, historyCoverage.fingerprint(gm));
         return ApiResponse.ok("GameMode updated", toResponse(saved), null,
                 Map.of("changes", changedFields(before, scheduleSnapshot(saved))));
     }
@@ -516,6 +521,7 @@ public class GameModeService {
             scheduleService.remapLegacyDraws(mode);
         }
         if (mode.getAvailableStateCodes().isEmpty()) applyAvailability(mode, _states);
+        tierInvalidation.calendarChanged(mode, historyCoverage.fingerprint(mode));
     }
 
     public ApiResponse<GameModeResponse> refreshSchedule(GetGameModeDetailRequest request) {

@@ -134,6 +134,7 @@ public class TierAnalysisService {
                     .anyMatch(s -> s.slotKey().equals(a.getDrawSlot()) && !s.drawDays().isEmpty());
             boolean ready = current && covered && a.getProcessedThrough() != null
                     && !a.getProcessedThrough().isBefore(selected.range().end())
+                    && (a.getDirtyFrom() == null || a.getDirtyFrom().isAfter(selected.range().end()))
                     && a.getStatus() != TierAnalysis.Status.INCOMPLETE && a.getStatus() != TierAnalysis.Status.FAILED;
             long total = snapshots.countByAnalysisIdAndDrawDateLessThanEqual(a.getId(), selected.range().end());
             var status = !current ? TierAnalysis.Status.STALE : !covered ? TierAnalysis.Status.WAITING_HISTORY
@@ -144,7 +145,7 @@ public class TierAnalysisService {
                     a.getSettingsRevision(), a.getCalculationVersion(), a.getDrawSlot(), a.getStartDate(), selected.range().end(),
                     a.getEndDate(), a.getProcessedThrough(), a.getProcessedDraws(), total, status, ready,
                     a.getHotPercent(), a.getMidPercent(), 100 - a.getHotPercent() - a.getMidPercent(),
-                    message, selected.history());
+                    message, selected.history(), a.getGeneration(), a.getDirtyFrom(), a.getInputRevision());
             return reader.apply(new View(a, response));
         });
     }
