@@ -16,5 +16,15 @@ public interface SavedBatchRepository extends JpaRepository<SavedBatch, Long>, o
     long countByCheckStatusAndInvalidRulesChangedFalseAndGameRemovedFalseAndMergeConflictFalse(com.lotteryapp.lottery.domain.batch.BatchStatus status);
     java.util.List<SavedBatch> findAllByGameModeId(Long gameModeId);
 
+    @org.springframework.data.jpa.repository.Query("select b from SavedBatch b where b.keepForever = false and b.expiresAt <= :now order by b.createdAt asc, b.id asc")
+    java.util.List<SavedBatch> findDueForRetention(java.time.Instant now, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("select b from SavedBatch b where b.keepForever = false and b.expiresAt <= :now "
+            + "and (b.createdAt > :afterCreatedAt or (b.createdAt = :afterCreatedAt and b.id > :afterBatchId)) order by b.createdAt asc, b.id asc")
+    java.util.List<SavedBatch> findDueForRetentionAfter(java.time.Instant now, java.time.Instant afterCreatedAt, Long afterBatchId, Pageable pageable);
+
+    @org.springframework.data.jpa.repository.Query("select count(b) from SavedBatch b where b.keepForever = false and b.expiresAt <= :now")
+    long countDueForRetention(java.time.Instant now);
+
     Page<SavedBatch> findByGameMode_Id(Long gameModeId, Pageable pageable);
 }

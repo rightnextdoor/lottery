@@ -235,10 +235,12 @@ public class BatchService {
         if (request.batchId() == null) throw new BadRequestException("batchId is required.");
         if (request.keepForever() == null) throw new BadRequestException("keepForever is required.");
 
-        SavedBatch batch = savedBatchRepository.findById(request.batchId())
+        SavedBatch batch = savedBatchRepository.findLockedById(request.batchId())
                 .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
 
         boolean keep = Boolean.TRUE.equals(request.keepForever());
+        Boolean previousKeep = batch.getKeepForever();
+        Instant previousExpiry = batch.getExpiresAt();
         batch.setKeepForever(keep);
 
         if (keep) {
@@ -248,6 +250,8 @@ public class BatchService {
             batch.setExpiresAt(OffsetDateTime.ofInstant(created, ZoneOffset.UTC).plusMonths(12).toInstant());
         }
 
+        if (!Objects.equals(previousKeep, batch.getKeepForever()) || !Objects.equals(previousExpiry, batch.getExpiresAt()))
+            batch.advanceRetentionRevision();
         SavedBatch saved = savedBatchRepository.save(batch);
         return toSavedBatchResponse(saved, false);
     }

@@ -14,6 +14,17 @@ import org.springframework.web.bind.annotation.*;
 public class BatchController {
 
     private final BatchService batchService;
+    private final com.lotteryapp.lottery.service.BatchRetentionService retention;
+
+    @PostMapping("/retention/review")
+    public BatchRetentionReviewResponse reviewRetention(@Valid @RequestBody ReviewBatchRetentionRequest request) {
+        return retention.review(request);
+    }
+
+    @PostMapping("/retention/confirm")
+    public BatchRetentionConfirmationResponse confirmRetention(@Valid @RequestBody ConfirmBatchRetentionRequest request) {
+        return retention.confirm(request);
+    }
     private final com.lotteryapp.lottery.service.BatchInboxService inbox;
     private final com.lotteryapp.lottery.service.BatchCheckerService checker;
 

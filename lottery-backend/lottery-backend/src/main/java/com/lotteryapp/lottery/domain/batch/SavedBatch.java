@@ -11,7 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "saved_batch")
+@Table(name = "saved_batch", indexes = @Index(name = "ix_batch_retention", columnList = "keep_forever,expires_at,created_at,id"))
 @Getter @Setter
 @NoArgsConstructor
 @AllArgsConstructor
@@ -38,6 +38,11 @@ public class SavedBatch {
 
     @Column(name = "expires_at")
     private Instant expiresAt;
+
+    @Column(nullable = false, columnDefinition = "bigint default 0")
+    private long retentionRevision;
+
+    public void advanceRetentionRevision() { retentionRevision = Math.incrementExact(retentionRevision); }
 
     @Column(name = "checked", nullable = false)
     @Builder.Default
@@ -109,7 +114,7 @@ public class SavedBatch {
 
         if (expiresAt == null) {
             // Retention review is independent of the check status.
-            expiresAt = OffsetDateTime.now(ZoneOffset.UTC)
+            expiresAt = OffsetDateTime.ofInstant(createdAt, ZoneOffset.UTC)
                     .plusMonths(12)
                     .toInstant();
         }
