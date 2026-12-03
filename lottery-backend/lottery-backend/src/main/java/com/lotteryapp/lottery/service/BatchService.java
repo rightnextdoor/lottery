@@ -10,8 +10,6 @@ import com.lotteryapp.lottery.dto.batch.request.*;
 import com.lotteryapp.lottery.dto.batch.response.*;
 import com.lotteryapp.lottery.repository.SavedBatchRepository;
 import com.lotteryapp.lottery.repository.TicketRepository;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.stereotype.Service;
@@ -30,7 +28,10 @@ public class BatchService {
 
     private final SavedBatchRepository savedBatchRepository;
     private final TicketRepository ticketRepository;
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final BatchAssignmentService assignments;
+    private final BatchInboxService inbox;
+    private final LegacyBatchCheckCleanupService legacy;
+    private final org.springframework.transaction.PlatformTransactionManager transactions;
 
     private final BatchCheckerService batchCheckerService;
     private final RuleChangeService ruleChangeService;
@@ -63,7 +64,7 @@ public class BatchService {
                 .keepForever(Boolean.TRUE.equals(request.keepForever()))
                 .checked(false)
                 .drawSlot(schedules.resolveSlot(gameMode, request.drawSlot()))
-                .originalRulesJson(choicesMapper.writeValueAsString(RulesDefinition.from(gameMode.getRules()).validated()))
+                .originalRulesJson(choicesMapper.writeValueAsString(TicketGenerationRules.definition(gameMode.getRules()).validated()))
                 .build();
 
         // expiresAt is managed by SavedBatch @PrePersist (and keepForever rule)
@@ -141,24 +142,65 @@ public class BatchService {
             specNumber++;
         }
 
-        SavedBatch saved = savedBatchRepository.save(batch);
+        assignments.assignNew(batch, request.assignedDrawDate());
+        SavedBatch saved = savedBatchRepository.saveAndFlush(batch);
+        inbox.reconcile(saved);
         return toSavedBatchResponse(saved, true);
     }
 
-    @Transactional
     public Page<SavedBatchResponse> listBatches(ListBatchesRequest request) {
-        if (request == null) throw new BadRequestException("Request is required.");
-        if (request.gameModeId() == null) throw new BadRequestException("gameModeId is required.");
-        ruleChangeService.activateDueForGame(request.gameModeId());
+        inbox.refresh();
+        return new org.springframework.transaction.support.TransactionTemplate(transactions)
+                .execute(tx -> queryBatches(request, null));
+    }
 
-        int page = Math.max(0, request.page());
-        int size = Math.max(1, request.size());
+    public BatchInboxResponse needsChecking(ListBatchesRequest request) {
+        inbox.refresh();
+        var notification = inbox.notification();
+        var page = new org.springframework.transaction.support.TransactionTemplate(transactions)
+                .execute(tx -> queryBatches(request, notification.observedRevision()));
+        return new BatchInboxResponse(notification.observedRevision(), notification.notificationPending(), page);
+    }
 
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"));
-        Page<SavedBatch> batches = savedBatchRepository.findByGameMode_Id(request.gameModeId(), pageable);
+    private Page<SavedBatchResponse> queryBatches(ListBatchesRequest request, Long throughRevision) {
+        String property = request.sortBy() == null ? "lastActivityAt" : request.sortBy();
+        if (!Set.of("lastActivityAt", "createdAt", "assignedDrawDate").contains(property))
+            throw new BadRequestException("sortBy must be lastActivityAt, createdAt, or assignedDrawDate");
+        Sort.Direction direction;
+        try { direction = request.direction() == null ? Sort.Direction.DESC : Sort.Direction.fromString(request.direction()); }
+        catch (IllegalArgumentException error) { throw new BadRequestException("direction must be ASC or DESC"); }
+        var pageable = PageRequest.of(request.resolvedPage(), request.resolvedSize(),
+                Sort.by(direction, property).and(Sort.by(Sort.Direction.DESC, "id")));
+        org.springframework.data.jpa.domain.Specification<SavedBatch> filter = (root, query, builder) -> {
+            List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
+            if (request.gameModeId() != null) predicates.add(builder.equal(root.get("gameMode").get("id"), request.gameModeId()));
+            BatchStatus status = throughRevision == null ? request.status() : BatchStatus.NEEDS_CHECKING;
+            if (status == BatchStatus.GAME_REMOVED) predicates.add(builder.isTrue(root.get("gameRemoved")));
+            else if (status == BatchStatus.MERGE_CONFLICT) {
+                predicates.add(builder.isFalse(root.get("gameRemoved"))); predicates.add(builder.isTrue(root.get("mergeConflict")));
+            } else if (status == BatchStatus.INVALID_RULES_CHANGED) {
+                predicates.add(builder.isFalse(root.get("gameRemoved"))); predicates.add(builder.isFalse(root.get("mergeConflict")));
+                predicates.add(builder.isTrue(root.get("invalidRulesChanged")));
+            } else if (status != null) {
+                predicates.add(builder.isFalse(root.get("gameRemoved"))); predicates.add(builder.isFalse(root.get("mergeConflict")));
+                predicates.add(builder.isFalse(root.get("invalidRulesChanged"))); predicates.add(builder.equal(root.get("checkStatus"), status));
+            }
+            if (throughRevision != null) predicates.add(builder.le(root.get("readyRevision"), throughRevision));
+            return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
+        };
+        return savedBatchRepository.findAll(filter, pageable).map(batch -> toSavedBatchResponse(batch, false));
+    }
 
-        // list view: include checkRecords, omit tickets (heavy)
-        return batches.map(b -> toSavedBatchResponse(b, false));
+    @Transactional
+    public SavedBatchResponse assignDraw(AssignBatchDrawRequest request) {
+        Long gameId = savedBatchRepository.gameIdForBatch(request.batchId()).orElseThrow(() -> new NotFoundException("Batch not found"));
+        ruleChangeService.activateDueForGame(gameId);
+        var batch = savedBatchRepository.findLockedById(request.batchId()).orElseThrow();
+        if (batch.isInvalidRulesChanged() || batch.isGameRemoved() || batch.isMergeConflict())
+            throw new BadRequestException("This batch is no longer valid");
+        assignments.reschedule(batch, request.drawDate(), request.drawSlot());
+        inbox.reconcile(batch);
+        return toSavedBatchResponse(batch, false);
     }
 
     @Transactional
@@ -170,7 +212,8 @@ public class BatchService {
                 .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
         ruleChangeService.activateDueForGame(batch.getGameMode().getId());
 
-        // detail view: include tickets + records
+        inbox.reconcile(batch);
+        // Include fixed tickets and saved failure diagnostics.
         return toSavedBatchResponse(batch, true);
     }
 
@@ -182,6 +225,7 @@ public class BatchService {
         SavedBatch batch = savedBatchRepository.findById(request.batchId())
                 .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
 
+        legacy.deleteForBatch(batch.getId());
         savedBatchRepository.delete(batch);
     }
 
@@ -208,7 +252,6 @@ public class BatchService {
         return toSavedBatchResponse(saved, false);
     }
 
-    @Transactional
     public BatchCheckResponse checkBatch(BatchCheckRequest request) {
         return batchCheckerService.checkBatch(request);
     }
@@ -227,13 +270,6 @@ public class BatchService {
     }
 
     private SavedBatchResponse toSavedBatchResponse(SavedBatch batch, boolean includeTickets) {
-        List<BatchCheckRecordResponse> records = new ArrayList<>();
-        if (batch.getCheckRecords() != null) {
-            for (BatchCheckRecord r : batch.getCheckRecords()) {
-                records.add(toRecordResponse(r));
-            }
-        }
-
         List<TicketResponse> tickets = null;
         if (includeTickets) {
             tickets = new ArrayList<>();
@@ -255,8 +291,10 @@ public class BatchService {
                 batch.getChecked(),
                 batch.getStatus() == null ? null : batch.getStatus().name(),
                 tickets,
-                records,
-                batch.getInvalidReason(), batch.getDrawSlot(), batch.getOriginalRulesJson()
+                batch.getInvalidReason(), batch.getDrawSlot(), batch.getOriginalRulesJson(),
+                batch.getAssignedDrawDate(), batch.getAssignedDrawAt(), batch.getLastActivityAt(), batch.getAssignmentError(),
+                batch.getFailures().stream().map(f -> new CheckFailureResponse(f.getTicketId(), f.getErrorCode(), f.getMessage(), f.isRetryable())).toList(),
+                batchCheckerService.canRetry(batch)
         );
     }
 
@@ -283,25 +321,4 @@ public class BatchService {
         );
     }
 
-    private BatchCheckRecordResponse toRecordResponse(BatchCheckRecord r) {
-        Map<Integer, Double> whiteHitPct = new LinkedHashMap<>();
-        try {
-            if (r.getWhiteHitPctJson() != null && !r.getWhiteHitPctJson().isBlank()) {
-                whiteHitPct = objectMapper.readValue(r.getWhiteHitPctJson(), new TypeReference<Map<Integer, Double>>() {});
-            }
-        } catch (Exception ignored) {
-            // if JSON parsing fails, return empty map
-        }
-
-        return new BatchCheckRecordResponse(
-                r.getId(),
-                r.getDrawDate(),
-                r.getSpecNumber(),
-                r.getWhiteGroupId(),
-                r.getRedGroupId(),
-                r.getPctAnyHit(),
-                r.getPctRedHit(),
-                whiteHitPct
-        );
-    }
 }

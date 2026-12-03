@@ -27,6 +27,7 @@ public class RulesService {
     private final IngestionService ingestionService;
     private final NumberBallService numberBallService;
     private final RuleChangeService changeService;
+    private final RulesReadinessService readiness;
     private final JsonMapper mapper = JsonMapper.builder()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
 
@@ -74,6 +75,11 @@ public class RulesService {
             if (!manual) retainRuleProposals(mode, current, next, input);
             GameInformationCheckState.rulesSucceeded(mode);
             return ApiResponse.ok("Rules already up to date", response(mode), null, Map.of("rulesChanged", false));
+        }
+        if (differences.keySet().equals(Set.of("winningConditions")) && (manual || !mode.getManualFields().contains("rules"))) {
+            changeService.schedule(mode, next, !manual);
+            return ApiResponse.ok("Winning conditions updated without resetting draw history", response(mode), null,
+                    Map.of("historyDeleted", false, "rulesChanged", false, "winningConditionsChanged", true));
         }
         if (current.formatStartDate() == null && next.formatStartDate() != null
                 && !next.formatStartDate().isAfter(LocalDate.now(RuleChangeService.zoneFor(mode)))
@@ -133,6 +139,30 @@ public class RulesService {
                 ? "New rules activated" : "New rules scheduled", response(mode), null, meta);
     }
 
+    public ApiResponse<com.lotteryapp.lottery.dto.rules.response.RulesReadinessResponse> readiness(Long gameModeId) {
+        return ApiResponse.ok("Rule readiness loaded", readiness.inspect(loadMode(gameModeId).getRules()));
+    }
+
+    public ApiResponse<RulesResponse> updateWinningConditions(UpdateWinningConditionsRequest request) {
+        GameMode mode = loadMode(request.gameModeId());
+        mode.requireAvailable();
+        if (mode.getRules() == null) throw new BadRequestException("Create ticket-format rules first");
+        var current = com.lotteryapp.lottery.domain.batch.generator.TicketGenerationRules.definition(mode.getRules()).validated();
+        var next = new RulesDefinition(current.formatStartDate(), current.whiteMin(), current.whiteMax(), current.whitePickCount(),
+                current.whiteOrdered(), current.whiteAllowRepeats(), current.redMin(), current.redMax(), current.redPickCount(),
+                current.redOrdered(), current.redAllowRepeats(), current.supportedPlayTypes(), request.winningConditions().stream().map(WinningConditionRequest::toCondition).toList()).validated();
+        if (request.prizeReferenceUrl() != null) {
+            try {
+                var url = java.net.URI.create(request.prizeReferenceUrl());
+                if (!Set.of("http", "https").contains(url.getScheme()) || url.getHost() == null) throw new IllegalArgumentException();
+                mode.setPrizeReferenceUrl(url.toString());
+            } catch (IllegalArgumentException error) { throw new BadRequestException("prizeReferenceUrl must be an HTTP or HTTPS URL"); }
+        }
+        changeService.schedule(mode, next, false);
+        return ApiResponse.ok("Winning conditions updated without resetting draw history", response(mode), null,
+                Map.of("historyDeleted", false, "readiness", readiness.inspect(mode.getRules())));
+    }
+
     public ApiResponse<RulesResponse> detail(GetRulesDetailRequest _request) {
         if (_request == null) throw new BadRequestException("Request body is required");
         GameMode mode = loadMode(_request.getGameModeId());
@@ -179,6 +209,13 @@ public class RulesService {
             if (numberDifferences.isEmpty()) {
                 mode.getManualFields().remove("rules"); GameInformationProposals.clear(mode, "rules");
                 return ApiResponse.ok("Matching official number rules selected", response(mode));
+            }
+            if (numberDifferences.keySet().equals(Set.of("winningConditions"))) {
+                input.setFormatStartDate(current.formatStartDate());
+                var target = RulesDefinition.merge(input, current).validated();
+                changeService.schedule(mode, target, true);
+                mode.getManualFields().remove("rules"); GameInformationProposals.clear(mode, "rules");
+                return ApiResponse.ok("Official winning conditions selected without resetting history", response(mode), null, Map.of("historyDeleted", false));
             }
             LocalDate effective = proposal.get("officialEffectiveDate") == null ? null
                     : LocalDate.parse(proposal.get("officialEffectiveDate").toString());

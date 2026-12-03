@@ -42,6 +42,7 @@ public class GameModeService {
     private final RulesService rulesService;
     private final TierAnalysisInvalidationService tierInvalidation;
     private final HistoryCoverageService historyCoverage;
+    private final RulesReadinessService rulesReadiness;
 
     public GameModeService(GameModeRepository gameModeRepository, JurisdictionRepository jurisdictionRepository,
             DrawScheduleService scheduleService, RuleChangeService changeService,
@@ -49,7 +50,7 @@ public class GameModeService {
             GameMergeService merges, GameRecordCleanupService cleanup,
             org.springframework.context.ApplicationEventPublisher events,
             org.springframework.transaction.PlatformTransactionManager transactions, HistoryImportService historyImports,
-            RulesService rulesService, TierAnalysisInvalidationService tierInvalidation, HistoryCoverageService historyCoverage) {
+            RulesService rulesService, TierAnalysisInvalidationService tierInvalidation, HistoryCoverageService historyCoverage, RulesReadinessService rulesReadiness) {
         this.gameModeRepository = gameModeRepository;
         this.jurisdictionRepository = jurisdictionRepository;
         this.scheduleService = scheduleService;
@@ -60,6 +61,7 @@ public class GameModeService {
         this.historyImports = historyImports;
         this.rulesService = rulesService;
         this.tierInvalidation = tierInvalidation; this.historyCoverage = historyCoverage;
+        this.rulesReadiness = rulesReadiness;
     }
 
     @Transactional
@@ -403,7 +405,7 @@ public class GameModeService {
     private GameModeResponse toResponse(GameMode gm) {
         DrawScheduleService.ScheduledDraw next = scheduleService.next(gm);
         return GameModeResponse.builder()
-                .id(gm.getId())
+                .id(gm.getId()).rulesReadiness(rulesReadiness.inspect(gm.getRules())).prizeReferenceUrl(gm.getPrizeReferenceUrl())
                 .historyImport(historyImports.peek(gm.getId()))
                 .drawScheduleHistory(gm.getDrawScheduleHistory().stream().map(period ->
                         new com.lotteryapp.lottery.dto.gamemode.DrawSchedulePeriodDto(period.getSlotKey(), period.getStartDate(),

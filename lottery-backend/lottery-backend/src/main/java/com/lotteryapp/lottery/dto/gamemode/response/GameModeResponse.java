@@ -43,6 +43,8 @@ public class GameModeResponse {
     private String jurisdictionCode;
 
     private Long rulesId;
+    private com.lotteryapp.lottery.dto.rules.response.RulesReadinessResponse rulesReadiness;
+    private String prizeReferenceUrl;
 
 
     private Set<DrawDay> drawDays;

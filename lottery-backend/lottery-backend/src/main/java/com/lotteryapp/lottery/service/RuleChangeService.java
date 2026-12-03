@@ -122,6 +122,26 @@ public class RuleChangeService {
 
     @Transactional
     public RuleChange schedule(GameMode _mode, RulesDefinition _next, boolean _official, Set<String> _officialFields) {
+        if (_mode.getRules() != null) {
+            var format = com.lotteryapp.lottery.domain.batch.generator.TicketGenerationRules.definition(_mode.getRules()).validated();
+            var current = new RulesDefinition(format.formatStartDate(), format.whiteMin(), format.whiteMax(), format.whitePickCount(),
+                    format.whiteOrdered(), format.whiteAllowRepeats(), format.redMin(), format.redMax(), format.redPickCount(),
+                    format.redOrdered(), format.redAllowRepeats(), format.supportedPlayTypes(), _mode.getRules().getWinningConditions());
+            var differences = _next.differences(current);
+            if (differences.isEmpty() || differences.keySet().equals(Set.of("winningConditions"))) {
+                RuleChange change = new RuleChange();
+                change.setGameMode(_mode); change.setKind(RuleChange.Kind.GAME_INFO);
+                change.setStatus(RuleChange.Status.APPLIED); change.setOfficial(_official);
+                change.setEffectiveDate(LocalDate.now(zoneFor(_mode))); change.setBaseFormatVersion(_mode.getFormatVersion());
+                change.setDefinitionJson(encode(_next)); change.setDifferencesJson(encode(differences)); change.setAppliedAt(Instant.now());
+                _next.applyTo(_mode.getRules());
+                if (!_official) {
+                    _mode.getManualFields().add("rules");
+                    GameInformationProposals.manualEdited(_mode, "rules", _next);
+                }
+                return changeRepository.save(change);
+            }
+        }
         for (RuleChange pending : changeRepository.findByGameModeIdAndStatusOrderByEffectiveDateAsc(
                 _mode.getId(), RuleChange.Status.PENDING)) {
             if (pending.getBaseFormatVersion() == _mode.getFormatVersion()

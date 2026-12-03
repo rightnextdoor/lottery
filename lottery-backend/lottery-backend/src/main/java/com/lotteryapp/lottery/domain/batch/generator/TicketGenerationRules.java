@@ -7,10 +7,20 @@ public final class TicketGenerationRules {
     private TicketGenerationRules() {}
 
     public static void validate(Rules rules) {
-        RulesDefinition.from(rules).validated();
+        definition(rules).validated();
         bounds(rules.getWhiteMin(), rules.getWhiteMax(), rules.getWhitePickCount());
         if (rules.getRedPickCount() != null && rules.getRedPickCount() > 0)
             bounds(rules.getRedMin(), rules.getRedMax(), rules.getRedPickCount());
+    }
+
+    public static RulesDefinition definition(Rules rules) {
+        if (rules == null || rules.getWhiteOrdered() == null || rules.getWhiteAllowRepeats() == null
+                || rules.getRedPickCount() == null || rules.getRedPickCount() < 0
+                || rules.getRedPickCount() > 0 && (rules.getRedOrdered() == null || rules.getRedAllowRepeats() == null))
+            throw new IllegalArgumentException("Pool counts, ordering, and repeat behavior must be configured");
+        return new RulesDefinition(rules.getFormatStartDate(), rules.getWhiteMin(), rules.getWhiteMax(), rules.getWhitePickCount(),
+                rules.getWhiteOrdered(), rules.getWhiteAllowRepeats(), rules.getRedMin(), rules.getRedMax(), rules.getRedPickCount(),
+                rules.getRedOrdered(), rules.getRedAllowRepeats(), rules.getSupportedPlayTypes(), List.of());
     }
 
     private static void bounds(int min, int max, int count) {
@@ -36,7 +46,7 @@ public final class TicketGenerationRules {
     }
 
     public static Set<PlayType> supported(Rules rules) {
-        return RulesDefinition.from(rules).validated().supportedPlayTypes();
+        return definition(rules).validated().supportedPlayTypes();
     }
 
     public static Map<PlayType, Integer> allocations(Rules rules, int tickets, Map<PlayType, Integer> requested) {

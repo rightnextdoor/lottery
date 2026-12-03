@@ -49,6 +49,7 @@ public class DrawService {
     private final HistoryCoverageService historyCoverage;
     private final SynchronizationService synchronization;
     private final TierAnalysisInvalidationService tierInvalidation;
+    private final RulesReadinessService rulesReadiness;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -62,7 +63,7 @@ public class DrawService {
             RuleChangeService changeService,
             jakarta.persistence.EntityManager entityManager,
             HistoryImportService historyImports, HistoryCoverageService historyCoverage, SynchronizationService synchronization,
-            TierAnalysisInvalidationService tierInvalidation
+            TierAnalysisInvalidationService tierInvalidation, RulesReadinessService rulesReadiness
     ) {
         this.gameModeRepository = gameModeRepository;
         this.drawResultRepository = drawResultRepository;
@@ -74,6 +75,7 @@ public class DrawService {
         this.historyImports = historyImports; this.historyCoverage = historyCoverage;
         this.synchronization = synchronization;
         this.tierInvalidation = tierInvalidation;
+        this.rulesReadiness = rulesReadiness;
     }
 
     @Transactional
@@ -949,7 +951,7 @@ public class DrawService {
 
     private GameModeResponse toGameModeResponse(GameMode m) {
         return GameModeResponse.builder()
-                .id(m.getId())
+                .id(m.getId()).rulesReadiness(rulesReadiness.inspect(m.getRules())).prizeReferenceUrl(m.getPrizeReferenceUrl())
                 .historyImport(historyImports.peek(m.getId()))
                 .drawScheduleHistory(m.getDrawScheduleHistory().stream().map(period ->
                         new com.lotteryapp.lottery.dto.gamemode.DrawSchedulePeriodDto(period.getSlotKey(), period.getStartDate(),

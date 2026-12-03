@@ -26,6 +26,7 @@ public class TicketGeneratorService {
     private final TierAnalysisService tiers;
     private final TicketSelectionService selections;
     private final GenerationChoicesService choices;
+    private final RulesReadinessService rulesReadiness;
     private final PlatformTransactionManager transactions;
     private final TicketGeneratorEngine engine = new TicketGeneratorEngine();
 
@@ -105,6 +106,8 @@ public class TicketGeneratorService {
                     TicketGenerationRules.allocations(rules, requested.resolvedTicketCount(), requested.playTypeCounts())));
         }
         var result = engine.generate(context, specs);
+        var readiness = rulesReadiness.inspect(game.getRules());
+        readiness.warnings().forEach(result::warn);
         warnings.forEach(result::warn);
         long choicesRevision = choices.save(game, request);
         var specResults = result.getSpecResults().stream().map(spec -> new GeneratedSpecResultResponse(
@@ -116,7 +119,7 @@ public class TicketGeneratorService {
         return new GeneratedBatchResponse(specResults, result.getWarnings(),
                 new GenerationContextResponse(game.getId(), game.getFormatVersion(), setup.slot(),
                         setup.start(), setup.end(), status == null ? null : status.analysisId(),
-                        status == null ? null : status.settingsRevision(), status == null ? null : status.inputRevision(), request.resolvedFavor(), request.resolvedExclude(), choicesRevision));
+                        status == null ? null : status.settingsRevision(), status == null ? null : status.inputRevision(), request.resolvedFavor(), request.resolvedExclude(), choicesRevision, readiness));
     }
 
     private void validateState(GameMode game, TierAnalysisService.GenerationState state) {

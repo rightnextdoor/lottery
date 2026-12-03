@@ -47,6 +47,8 @@ public class GameMode {
 
     @Column(unique = true, length = 100)
     private String officialIdentity;
+    @Column(length = 1000)
+    private String prizeReferenceUrl;
     private String catalogOwner;
     private java.time.Instant lastInformationCheckAt;
     private String lastInformationSession;

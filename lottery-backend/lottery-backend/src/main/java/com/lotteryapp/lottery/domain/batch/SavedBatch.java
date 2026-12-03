@@ -65,25 +65,32 @@ public class SavedBatch {
     private List<Ticket> tickets = new ArrayList<>();
 
     @OneToMany(mappedBy = "savedBatch", cascade = CascadeType.ALL, orphanRemoval = true)
-    @OrderBy("drawDate DESC, specNumber ASC")
     @Builder.Default
-    private List<BatchCheckRecord> checkRecords = new ArrayList<>();
+    private List<BatchCheckFailure> failures = new ArrayList<>();
+
+    private Instant lastActivityAt;
+    private java.time.LocalDate assignedDrawDate;
+    private Instant assignedDrawAt;
+    private String assignedDrawTimeZoneId;
+    private Long assignedFormatVersion;
+    private Long readyRevision;
+    @Column(columnDefinition = "boolean default false", nullable = false)
+    private boolean assignmentInitialized;
+    @Column(length = 2000)
+    private String assignmentError;
+    @Enumerated(EnumType.STRING)
+    private BatchStatus checkStatus;
+
+    public boolean hasAssignedAttempt() {
+        return checkStatus == BatchStatus.CHECKED || checkStatus == BatchStatus.PARTIALLY_CHECKED || checkStatus == BatchStatus.CHECK_FAILED;
+    }
 
     @Transient
     public BatchStatus getStatus() {
         if (gameRemoved) return BatchStatus.GAME_REMOVED;
         if (mergeConflict) return BatchStatus.MERGE_CONFLICT;
         if (invalidRulesChanged) return BatchStatus.INVALID_RULES_CHANGED;
-        if (Boolean.TRUE.equals(keepForever)) return BatchStatus.NONE;
-
-        Instant exp = expiresAt;
-        if (exp == null) return BatchStatus.NONE;
-
-        boolean expired = exp.isBefore(Instant.now());
-        boolean isChecked = Boolean.TRUE.equals(checked);
-
-        if (expired && !isChecked) return BatchStatus.EXPIRED_NOT_CHECKED;
-        return BatchStatus.NONE;
+        return checkStatus == null ? BatchStatus.ASSIGNMENT_UNAVAILABLE : checkStatus;
     }
 
     @PrePersist
@@ -91,6 +98,7 @@ public class SavedBatch {
         Instant now = Instant.now();
 
         if (createdAt == null) createdAt = now;
+        if (lastActivityAt == null) lastActivityAt = createdAt;
         if (keepForever == null) keepForever = false;
         if (checked == null) checked = false;
 
@@ -100,7 +108,7 @@ public class SavedBatch {
         }
 
         if (expiresAt == null) {
-            // default auto-delete window: 12 months (but only eligible once checked=true in cleanup logic)
+            // Retention review is independent of the check status.
             expiresAt = OffsetDateTime.now(ZoneOffset.UTC)
                     .plusMonths(12)
                     .toInstant();

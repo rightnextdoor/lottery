@@ -1,8 +1,7 @@
 package com.lotteryapp.lottery.controller;
 
 import com.lotteryapp.lottery.dto.batch.request.*;
-import com.lotteryapp.lottery.dto.batch.response.BatchCheckResponse;
-import com.lotteryapp.lottery.dto.batch.response.SavedBatchResponse;
+import com.lotteryapp.lottery.dto.batch.response.*;
 import com.lotteryapp.lottery.service.BatchService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,6 +14,35 @@ import org.springframework.web.bind.annotation.*;
 public class BatchController {
 
     private final BatchService batchService;
+    private final com.lotteryapp.lottery.service.BatchInboxService inbox;
+    private final com.lotteryapp.lottery.service.BatchCheckerService checker;
+
+    @PostMapping("/needs-checking")
+    public BatchInboxResponse needsChecking(@Valid @RequestBody ListBatchesRequest request) {
+        return batchService.needsChecking(request);
+    }
+    @PostMapping("/notification")
+    public BatchNotificationResponse notification() {
+        inbox.refresh();
+        return inbox.notification();
+    }
+    @PostMapping("/notification/acknowledge")
+    public BatchNotificationResponse acknowledge(@Valid @RequestBody AcknowledgeBatchInboxRequest request) {
+        return inbox.acknowledge(request.throughRevision());
+    }
+    @PostMapping("/assign-draw")
+    public SavedBatchResponse assign(@Valid @RequestBody AssignBatchDrawRequest request) {
+        return batchService.assignDraw(request);
+    }
+    @PostMapping("/eligible-draws")
+    public EligibleBatchDrawsResponse eligibleDraws(@Valid @RequestBody GetEligibleBatchDrawsRequest request) {
+        return checker.eligibleDraws(request);
+    }
+
+    @PostMapping("/check-many")
+    public BulkBatchCheckResponse checkMany(@Valid @RequestBody BulkBatchCheckRequest request) {
+        return checker.checkMany(request);
+    }
 
     @PostMapping("/save")
     public SavedBatchResponse save(@Valid @RequestBody SaveBatchRequest request) {

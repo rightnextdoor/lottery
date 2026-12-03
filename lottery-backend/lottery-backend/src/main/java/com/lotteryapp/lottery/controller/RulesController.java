@@ -26,6 +26,18 @@ public class RulesController {
         this.changeService = changeService;
     }
 
+    @PostMapping("/readiness")
+    public ApiResponse<com.lotteryapp.lottery.dto.rules.response.RulesReadinessResponse> readiness(
+            @Valid @RequestBody GetRulesDetailRequest request) {
+        return rulesService.readiness(request.getGameModeId());
+    }
+
+    @PostMapping("/winning-conditions/update")
+    public ApiResponse<RulesResponse> winningConditions(
+            @Valid @RequestBody com.lotteryapp.lottery.dto.rules.request.UpdateWinningConditionsRequest request) {
+        return rulesService.updateWinningConditions(request);
+    }
+
     @PostMapping("/create")
     public ApiResponse<RulesResponse> create(@Valid @RequestBody CreateRulesRequest request) {
         return rulesService.create(request);

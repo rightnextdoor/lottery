@@ -13,8 +13,13 @@ public record SavedBatchResponse(
         Boolean checked,
         String status,
         List<TicketResponse> tickets,
-        List<BatchCheckRecordResponse> checkRecords,
         String invalidReason,
         String drawSlot,
-        String originalRulesJson
+        String originalRulesJson,
+        java.time.LocalDate assignedDrawDate,
+        Instant assignedDrawAt,
+        Instant lastActivityAt,
+        String assignmentError,
+        List<CheckFailureResponse> failures,
+        boolean canRetry
 ) {}
