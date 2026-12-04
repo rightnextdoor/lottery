@@ -1,4 +1,8 @@
 package com.lotteryapp.lottery.dto.batch.response;
 
-public record TicketCheckResponse(Long ticketId, Integer specNumber, Integer ticketNumber, String label,
-        Integer mainMatches, Integer bonusMatches, CheckFailureResponse error) {}
+import com.lotteryapp.lottery.domain.batch.TicketCheckStatus;
+import java.util.List;
+import lombok.Builder;
+
+@Builder
+public record TicketCheckResponse(List<Integer> white, List<Integer> red, TicketCheckStatus status) {}

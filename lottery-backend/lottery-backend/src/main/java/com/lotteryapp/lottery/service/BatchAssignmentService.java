@@ -54,14 +54,27 @@ public class BatchAssignmentService {
         batch.setAssignmentInitialized(true);
     }
 
-    public void reschedule(SavedBatch batch, LocalDate date, String slot) {
+    public boolean reschedule(SavedBatch batch, LocalDate date, String slot) {
         initialize(batch);
-        if (batch.hasAssignedAttempt() || batch.getAssignedDrawDate() != null && !dueAt(batch).isAfter(Instant.now()))
-            throw new BadRequestException("The assigned drawing has occurred; this batch cannot be rescheduled");
+        if (batch.hasAssignedAttempt())
+            throw new BadRequestException("This batch's scheduled drawing has already been checked and cannot be changed");
         if (batch.getAssignedDrawDate() == null)
             throw new BadRequestException("Original assignment is unavailable; create a new batch rather than guessing its intended drawing");
-        batch.setDrawSlot(schedules.resolveSlot(batch.getGameMode(), slot == null ? batch.getDrawSlot() : slot));
-        assignNew(batch, date);
+        Instant now = Instant.now();
+        if (!dueAt(batch).isAfter(now))
+            throw new BadRequestException("This batch's scheduled drawing has already occurred and cannot be changed");
+        String selected = schedules.resolveSlot(batch.getGameMode(), slot == null ? batch.getDrawSlot() : slot);
+        if (date.equals(batch.getAssignedDrawDate()) && selected.equals(batch.getDrawSlot())) return false;
+
+        var configured = config(batch.getGameMode(), selected);
+        ZoneId zone = configured.drawTimeZoneId() == null ? RuleChangeService.zoneFor(batch.getGameMode()) : ZoneId.of(configured.drawTimeZoneId());
+        if (date.isBefore(LocalDate.now(zone)))
+            throw new BadRequestException("Cannot schedule this batch for a drawing that has already occurred");
+        var target = on(batch.getGameMode(), selected, date);
+        if (!moment(target).isAfter(now))
+            throw new BadRequestException("Cannot schedule this batch for a drawing that has already occurred");
+        assign(batch, target);
+        return true;
     }
 
     public DrawScheduleService.ScheduledDraw on(GameMode game, String slot, LocalDate date) {
@@ -72,7 +85,7 @@ public class BatchAssignmentService {
                 days = period.days(); break;
             }
         if (!days.contains(DrawDay.valueOf(date.getDayOfWeek().name())))
-            throw new BadRequestException("No scheduled drawing for this date and slot");
+            throw new BadRequestException("This game has no scheduled drawing for the selected date and time slot");
         String zone = config.drawTimeZoneId() == null ? RuleChangeService.zoneFor(game).getId() : config.drawTimeZoneId();
         return new DrawScheduleService.ScheduledDraw(date, config.slotKey(), config.label(), config.drawTimeLocal(), zone,
                 config.drawTimeLocal() == null ? null : date.atTime(config.drawTimeLocal()).atZone(ZoneId.of(zone)).toInstant());

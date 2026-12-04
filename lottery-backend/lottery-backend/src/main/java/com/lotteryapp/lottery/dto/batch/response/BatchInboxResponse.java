@@ -1,5 +1,8 @@
 package com.lotteryapp.lottery.dto.batch.response;
 
-import org.springframework.data.domain.Page;
+import com.lotteryapp.lottery.dto.common.ListResponse;
+import lombok.Builder;
 
-public record BatchInboxResponse(long observedRevision, boolean notificationPending, Page<SavedBatchResponse> batches) {}
+@Builder
+public record BatchInboxResponse(boolean notificationPending,
+        ListResponse<BatchListItemResponse> batches) {}

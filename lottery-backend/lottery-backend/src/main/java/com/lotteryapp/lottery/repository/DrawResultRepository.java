@@ -10,10 +10,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DrawResultRepository extends JpaRepository<DrawResult, Long> {
-    @Query("select d from DrawResult d where d.gameMode.id = :game and d.formatVersion = :format "
-            + "and d.drawDate between :start and :end order by d.drawDate desc, d.drawSlot asc")
-    org.springframework.data.domain.Page<DrawResult> eligibleBatchDraws(Long game, long format, java.time.LocalDate start,
-            java.time.LocalDate end, org.springframework.data.domain.Pageable pageable);
 
     interface NumberUsage {
         com.lotteryapp.lottery.domain.numbers.PoolType getPoolType();

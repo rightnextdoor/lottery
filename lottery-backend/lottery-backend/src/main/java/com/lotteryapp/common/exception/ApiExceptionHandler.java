@@ -105,6 +105,16 @@ public class ApiExceptionHandler {
                 .body(buildError("Malformed request body", "BAD_REQUEST", details));
     }
 
+    @ExceptionHandler(org.springframework.web.HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ErrorResponse> handleUnsupportedMethod(
+            org.springframework.web.HttpRequestMethodNotSupportedException ex) {
+        var allowed = ex.getSupportedHttpMethods();
+        var response = ResponseEntity.status(HttpStatus.METHOD_NOT_ALLOWED);
+        if (allowed != null) response.allow(allowed.toArray(org.springframework.http.HttpMethod[]::new));
+        return response.body(buildError("HTTP method is not supported for this endpoint", "METHOD_NOT_ALLOWED",
+                Map.of("allowedMethods", allowed == null ? Set.of() : allowed)));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleUnknown(Exception ex) {
         Map<String, Object> details = new LinkedHashMap<>();

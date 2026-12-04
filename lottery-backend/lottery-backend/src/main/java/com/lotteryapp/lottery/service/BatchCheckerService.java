@@ -2,7 +2,6 @@ package com.lotteryapp.lottery.service;
 
 import com.lotteryapp.common.exception.*;
 import com.lotteryapp.lottery.domain.batch.*;
-import com.lotteryapp.lottery.domain.draw.*;
 import com.lotteryapp.lottery.dto.batch.request.*;
 import com.lotteryapp.lottery.dto.batch.response.*;
 import com.lotteryapp.lottery.repository.*;
@@ -18,7 +17,7 @@ public class BatchCheckerService {
     private final SavedBatchRepository batches;
     private final DrawResultRepository draws;
     private final TicketRepository tickets;
-    private final DrawConflictRepository conflicts;
+    private final com.lotteryapp.lottery.mapper.BatchMapper batchMapper;
     private final RuleChangeService rules;
     private final BatchInboxService inbox;
     private final BatchAssignmentService assignments;
@@ -26,15 +25,14 @@ public class BatchCheckerService {
     private final PlatformTransactionManager transactions;
     private final TicketWinEvaluator evaluator = new TicketWinEvaluator();
 
-    public BatchCheckResponse checkBatch(BatchCheckRequest request) {
+    private BatchCheckResponse checkBatch(BatchCheckRequest request) {
         try {
             return new TransactionTemplate(transactions).execute(tx -> checkLocked(request));
         } catch (RuntimeException error) {
             var failure = error(null, error);
-            boolean persisted = false;
             if (failure.retryable()) {
                 try {
-                    Boolean saved = new TransactionTemplate(transactions).execute(tx -> {
+                    new TransactionTemplate(transactions).execute(tx -> {
                         var batch = locked(request.batchId());
                         inbox.reconcile(batch);
                         if (batch.getAssignedDrawDate() == null || assignments.dueAt(batch).isAfter(Instant.now())
@@ -46,24 +44,20 @@ public class BatchCheckerService {
                         complete(batch, BatchStatus.CHECK_FAILED);
                         return true;
                     });
-                    persisted = Boolean.TRUE.equals(saved);
                 } catch (RuntimeException unavailable) { /* A database outage cannot be persisted until storage recovers. */ }
             }
-            return new BatchCheckResponse(request.batchId(), request.drawDate(), request.drawSlot(), request.drawDate() == null,
-                    "CHECK_FAILED", 0, 0, 0, persisted, null, false, null, List.of(), List.of(failure));
+            return batchMapper.toCheckResponse(request.batchId(), "CHECK_FAILED", request.drawDate(), request.drawSlot(),
+                    List.of(), List.of(batchMapper.toCheckErrorResponse(failure, null)));
         }
     }
 
-    public BulkBatchCheckResponse checkMany(BulkBatchCheckRequest request) {
-        var ids = new LinkedHashSet<>(request.batchIds());
+    public BulkBatchCheckResponse checkBatches(CheckBatchesRequest request) {
+        Set<Long> seen = new HashSet<>();
+        for (var batch : request.batches())
+            if (!seen.add(batch.batchId())) throw new BadRequestException("A batch may appear only once in a check request");
         List<BatchCheckResponse> results = new ArrayList<>();
-        for (Long id : ids) results.add(checkBatch(new BatchCheckRequest(id, null, null, request.retry())));
-        return new BulkBatchCheckResponse(results.size(),
-                (int) results.stream().filter(r -> r.status().equals("CHECKED")).count(),
-                (int) results.stream().filter(r -> r.status().equals("PARTIALLY_CHECKED")).count(),
-                (int) results.stream().filter(r -> !r.status().equals("CHECKED") && !r.status().equals("PARTIALLY_CHECKED")).count(),
-                results.stream().mapToInt(BatchCheckResponse::successfulTickets).sum(),
-                results.stream().mapToInt(BatchCheckResponse::failedTickets).sum(), List.copyOf(results));
+        for (var batch : request.batches()) results.add(checkBatch(batch));
+        return batchMapper.toCheckResponse(results);
     }
 
     private SavedBatch locked(Long id) {
@@ -111,62 +105,32 @@ public class BatchCheckerService {
         var savedTickets = tickets.findCheckTickets(batch.getId());
         draw.getPicks().size();
         List<TicketCheckResponse> results = new ArrayList<>();
-        List<CheckFailureResponse> errors = new ArrayList<>();
+        List<BatchCheckErrorResponse> errors = new ArrayList<>();
         if (updateAssigned) batch.getFailures().clear();
         for (var ticket : savedTickets) {
             try {
                 if (!ready.checkingReady()) throw new CheckProblem("WINNING_UNAVAILABLE",
                         "Winning unavailable. Update this game's rules: " + String.join("; ", ready.checkingIssues()), false);
                 var value = evaluator.evaluate(ticket, draw, game.getRules());
-                results.add(new TicketCheckResponse(ticket.getId(), ticket.getSpecNumber(), ticket.getTicketNumber(),
-                        value.won() ? "Won" : null, value.mainMatches(), value.bonusMatches(), null));
+                results.add(batchMapper.toTicketCheckResponse(ticket, value.won() ? TicketCheckStatus.WON : TicketCheckStatus.LOSS));
             } catch (RuntimeException problem) {
-                var failure = error(ticket.getId(), problem); errors.add(failure);
-                results.add(new TicketCheckResponse(ticket.getId(), ticket.getSpecNumber(), ticket.getTicketNumber(), null, null, null, failure));
+                var failure = error(ticket.getId(), problem);
+                errors.add(batchMapper.toCheckErrorResponse(failure, results.size() + 1));
+                results.add(batchMapper.toTicketCheckResponse(ticket, failure.errorCode().equals("WINNING_UNAVAILABLE")
+                        ? TicketCheckStatus.RULES_NOT_SET : TicketCheckStatus.CHECK_FAILED));
                 if (updateAssigned) addFailure(batch, failure);
             }
         }
         if (results.isEmpty()) {
             var failure = new CheckFailureResponse(null, "INVALID_BATCH", "The batch has no tickets", false);
-            errors.add(failure); if (updateAssigned) addFailure(batch, failure);
+            errors.add(batchMapper.toCheckErrorResponse(failure, null)); if (updateAssigned) addFailure(batch, failure);
         }
-        int failed = (int) results.stream().filter(r -> r.error() != null).count();
+        int failed = (int) results.stream().filter(r -> r.status() == TicketCheckStatus.RULES_NOT_SET || r.status() == TicketCheckStatus.CHECK_FAILED).count();
         int succeeded = results.size() - failed;
         BatchStatus outcome = succeeded == results.size() && !results.isEmpty() ? BatchStatus.CHECKED
                 : succeeded > 0 ? BatchStatus.PARTIALLY_CHECKED : BatchStatus.CHECK_FAILED;
         if (updateAssigned) complete(batch, outcome);
-        boolean conflict = conflicts.findByDrawResultId(draw.getId()).isPresent();
-        return new BatchCheckResponse(batch.getId(), date, slot, assigned, outcome.name(), results.size(), succeeded, failed,
-                updateAssigned, draw.getOrigin().name(), conflict, game.getPrizeReferenceUrl(), List.copyOf(results), List.copyOf(errors));
-    }
-
-    public EligibleBatchDrawsResponse eligibleDraws(GetEligibleBatchDrawsRequest request) {
-        return new TransactionTemplate(transactions).execute(tx -> {
-            var batch = locked(request.batchId());
-            inbox.reconcile(batch);
-            var game = batch.getGameMode();
-            int page = request.page() == null ? 0 : request.page();
-            int size = request.size() == null ? 5 : request.size();
-            LocalDate start = batch.getCreatedAt().atZone(RuleChangeService.zoneFor(game)).toLocalDate();
-            if (game.getRules() != null && game.getRules().getFormatStartDate() != null && start.isBefore(game.getRules().getFormatStartDate()))
-                start = game.getRules().getFormatStartDate();
-            var rows = draws.eligibleBatchDraws(game.getId(), game.getFormatVersion(), start,
-                    LocalDate.now(RuleChangeService.zoneFor(game)), org.springframework.data.domain.PageRequest.of(page, size));
-            List<EligibleBatchDrawsResponse.DrawOption> options = new ArrayList<>();
-            for (var draw : rows) {
-                try {
-                    boolean assigned = draw.getDrawDate().equals(batch.getAssignedDrawDate()) && draw.getDrawSlot().equals(batch.getDrawSlot());
-                    var scheduled = assignments.on(game, draw.getDrawSlot(), draw.getDrawDate());
-                    if (!assignments.hasOccurred(scheduled) || !assigned && (scheduled.drawAt() == null
-                            ? !draw.getDrawDate().isAfter(batch.getCreatedAt().atZone(RuleChangeService.zoneFor(game)).toLocalDate())
-                            : !scheduled.drawAt().isAfter(batch.getCreatedAt()))) continue;
-                    options.add(new EligibleBatchDrawsResponse.DrawOption(draw.getDrawDate(), draw.getDrawSlot(), scheduled.drawAt(), assigned));
-                } catch (BadRequestException invalidCalendar) { /* An unknown slot is not an eligible preview. */ }
-            }
-            boolean compatible = !batch.isInvalidRulesChanged() && !batch.isGameRemoved() && !batch.isMergeConflict();
-            return new EligibleBatchDrawsResponse(batch.getId(), batch.getAssignedDrawDate(), batch.getDrawSlot(),
-                    compatible && batch.hasAssignedAttempt(), page, rows.hasNext(), List.copyOf(options));
-        });
+        return batchMapper.toCheckResponse(batch.getId(), outcome.name(), date, slot, results, errors);
     }
 
     public boolean canRetry(SavedBatch batch) {
@@ -194,6 +158,8 @@ public class BatchCheckerService {
         batch.getFailures().add(failure);
     }
     private CheckFailureResponse error(Long ticketId, RuntimeException error) {
+        if (error instanceof NotFoundException)
+            return new CheckFailureResponse(ticketId, "NOT_FOUND", shortMessage(error.getMessage()), false);
         if (error instanceof CheckProblem problem) return new CheckFailureResponse(ticketId, problem.code, problem.getMessage(), problem.retryable);
         if (error instanceof TicketWinEvaluator.InvalidDrawException)
             return new CheckFailureResponse(ticketId, "DRAW_RESULT_INVALID", shortMessage(error.getMessage()), false);

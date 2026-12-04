@@ -13,18 +13,16 @@ public interface SavedBatchRepository extends JpaRepository<SavedBatch, Long>, o
     java.util.List<Long> scanIds(Long after, java.util.Collection<com.lotteryapp.lottery.domain.batch.BatchStatus> statuses, Pageable pageable);
     @org.springframework.data.jpa.repository.Query("select b.gameMode.id from SavedBatch b where b.id = :id")
     java.util.Optional<Long> gameIdForBatch(Long id);
-    long countByCheckStatusAndInvalidRulesChangedFalseAndGameRemovedFalseAndMergeConflictFalse(com.lotteryapp.lottery.domain.batch.BatchStatus status);
+    @org.springframework.data.jpa.repository.Query("select count(b) > 0 from SavedBatch b where b.checkStatus = com.lotteryapp.lottery.domain.batch.BatchStatus.NEEDS_CHECKING and b.invalidRulesChanged = false and b.gameRemoved = false and b.mergeConflict = false and (b.notificationSeen = false or b.notificationSeen is null)")
+    boolean hasUnseenReadyBatches();
+
+    @org.springframework.data.jpa.repository.Modifying(flushAutomatically = true)
+    @org.springframework.data.jpa.repository.Query("update SavedBatch b set b.notificationSeen = true where b.id in :ids and b.checkStatus = com.lotteryapp.lottery.domain.batch.BatchStatus.NEEDS_CHECKING and (b.notificationSeen = false or b.notificationSeen is null)")
+    int markNotificationSeen(java.util.Collection<Long> ids);
     java.util.List<SavedBatch> findAllByGameModeId(Long gameModeId);
 
-    @org.springframework.data.jpa.repository.Query("select b from SavedBatch b where b.keepForever = false and b.expiresAt <= :now order by b.createdAt asc, b.id asc")
-    java.util.List<SavedBatch> findDueForRetention(java.time.Instant now, Pageable pageable);
-
-    @org.springframework.data.jpa.repository.Query("select b from SavedBatch b where b.keepForever = false and b.expiresAt <= :now "
-            + "and (b.createdAt > :afterCreatedAt or (b.createdAt = :afterCreatedAt and b.id > :afterBatchId)) order by b.createdAt asc, b.id asc")
-    java.util.List<SavedBatch> findDueForRetentionAfter(java.time.Instant now, java.time.Instant afterCreatedAt, Long afterBatchId, Pageable pageable);
-
-    @org.springframework.data.jpa.repository.Query("select count(b) from SavedBatch b where b.keepForever = false and b.expiresAt <= :now")
-    long countDueForRetention(java.time.Instant now);
+    @org.springframework.data.jpa.repository.Query("select b from SavedBatch b where b.keepForever = false and b.expiresAt <= :now and not exists (select e.batchId from RetentionReviewEntry e where e.batchId = b.id) order by b.createdAt, b.id")
+    java.util.List<SavedBatch> findUnreviewedRetention(java.time.Instant now, Pageable pageable);
 
     Page<SavedBatch> findByGameMode_Id(Long gameModeId, Pageable pageable);
 }

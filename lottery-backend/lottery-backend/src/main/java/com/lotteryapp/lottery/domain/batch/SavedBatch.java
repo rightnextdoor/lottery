@@ -78,7 +78,8 @@ public class SavedBatch {
     private Instant assignedDrawAt;
     private String assignedDrawTimeZoneId;
     private Long assignedFormatVersion;
-    private Long readyRevision;
+    @Builder.Default
+    private Boolean notificationSeen = false;
     @Column(columnDefinition = "boolean default false", nullable = false)
     private boolean assignmentInitialized;
     @Column(length = 2000)

@@ -4,7 +4,6 @@ import com.lotteryapp.common.exception.BadRequestException;
 import com.lotteryapp.common.exception.NotFoundException;
 import com.lotteryapp.lottery.domain.batch.*;
 import com.lotteryapp.lottery.domain.gamemode.GameMode;
-import com.lotteryapp.lottery.domain.gamemode.RulesDefinition;
 import com.lotteryapp.lottery.domain.batch.generator.TicketGenerationRules;
 import com.lotteryapp.lottery.dto.batch.request.*;
 import com.lotteryapp.lottery.dto.batch.response.*;
@@ -35,134 +34,112 @@ public class BatchService {
 
     private final BatchCheckerService batchCheckerService;
     private final RuleChangeService ruleChangeService;
-    private final TicketSelectionService ticketSelections;
+    private final com.lotteryapp.lottery.mapper.BatchMapper batchMapper;
+    private final com.lotteryapp.lottery.repository.PartialTicketWriter ticketWriter;
+    private final jakarta.validation.Validator validator;
     private final DrawScheduleService schedules;
     private final tools.jackson.databind.json.JsonMapper choicesMapper = tools.jackson.databind.json.JsonMapper.builder().build();
 
     @Transactional
-    public SavedBatchResponse saveBatch(SaveBatchRequest request) {
-        if (request == null) throw new BadRequestException("Request is required.");
-        if (request.gameModeId() == null) throw new BadRequestException("gameModeId is required.");
-        if (request.specResults() == null || request.specResults().isEmpty()) {
-            throw new BadRequestException("specResults is required.");
+    public SaveBatchResponse saveBatch(SaveBatchRequest request) {
+        if (request == null || request.gameModeId() == null || request.formatVersion() == null)
+            throw new BadRequestException("gameModeId and formatVersion are required");
+        if (request.specResults() == null || request.specResults().isEmpty() || request.specResults().size() > 100)
+            throw new BadRequestException("Provide between 1 and 100 ticket specs");
+        Set<Integer> specNumbers = new HashSet<>();
+        int requested = 0;
+        for (var spec : request.specResults()) {
+            if (spec == null || spec.specNumber() == null || spec.specNumber() < 1 || !specNumbers.add(spec.specNumber()))
+                throw new BadRequestException("Each spec requires a unique positive specNumber");
+            if (spec.tickets() == null || spec.tickets().isEmpty())
+                throw new BadRequestException("Spec " + spec.specNumber() + " must contain tickets");
+            requested += spec.tickets().size();
+            if (requested > 1000) throw new BadRequestException("A save request may contain at most 1000 tickets");
         }
 
-        GameMode gameMode = ruleChangeService.activateDueForGame(request.gameModeId());
-        gameMode.requireAvailable();
-        if (gameMode.getRules() == null) throw new BadRequestException("Active rules are required before saving tickets");
-        TicketGenerationRules.validate(gameMode.getRules());
-        if (request.formatVersion() != null && request.formatVersion() != gameMode.getFormatVersion())
+        GameMode game = ruleChangeService.activateDueForGame(request.gameModeId());
+        game.requireAvailable();
+        if (game.getRules() == null) throw new BadRequestException("Active rules are required before saving tickets");
+        try { TicketGenerationRules.validate(game.getRules()); }
+        catch (IllegalArgumentException error) { throw new BadRequestException(error.getMessage()); }
+        if (request.formatVersion() != game.getFormatVersion())
             throw new BadRequestException("Rules changed after this preview; generate a new batch", "GENERATION_CONTEXT_CHANGED", null);
 
         Instant now = Instant.now();
-        String name = buildBatchName(gameMode, now);
-
-        SavedBatch batch = SavedBatch.builder()
-                .gameMode(gameMode)
-                .name(name)
-                .createdAt(now)
-                .keepForever(Boolean.TRUE.equals(request.keepForever()))
-                .checked(false)
-                .drawSlot(schedules.resolveSlot(gameMode, request.drawSlot()))
-                .originalRulesJson(choicesMapper.writeValueAsString(TicketGenerationRules.definition(gameMode.getRules()).validated()))
-                .build();
-
-        // expiresAt is managed by SavedBatch @PrePersist (and keepForever rule)
-        // but we will enforce keepForever behavior here too:
-        if (Boolean.TRUE.equals(batch.getKeepForever())) {
-            batch.setExpiresAt(null);
-        }
-
-        // Build Tickets from specResults
-        int specNumber = 1;
-        int totalTickets = 0;
-        for (SavedSpecResultRequest spec : request.specResults()) {
-            if (spec == null) throw new BadRequestException("Saved specs cannot be null");
-            var selection = ticketSelections.resolve(gameMode, spec.mainCombinationId(), spec.bonusCombinationId());
-
-            if (spec.tickets() == null || spec.tickets().isEmpty()) {
-                throw new BadRequestException("Spec " + specNumber + " must include tickets.");
-            }
-            if (spec.ticketCount() != null && spec.ticketCount() != spec.tickets().size())
-                throw new BadRequestException("ticketCount must match the number of supplied tickets");
-            totalTickets += spec.tickets().size();
-            if (totalTickets > 1000) throw new BadRequestException("A saved batch may contain at most 1000 tickets");
-            Set<Integer> ticketNumbers = new HashSet<>();
-
-            for (SavedTicketRequest t : spec.tickets()) {
-                if (t == null || t.ticketNumber() == null || t.ticketNumber() < 1
-                        || !ticketNumbers.add(t.ticketNumber()) || t.picks() == null)
-                    throw new BadRequestException("Each ticket requires a unique positive ticketNumber and picks");
-                com.lotteryapp.lottery.domain.gamemode.PlayType playType;
-                try {
-                    TicketGenerationRules.validatePicks(gameMode.getRules(), t.picks().white(), t.picks().red());
-                    playType = TicketGenerationRules.savedPlayType(gameMode.getRules(), t.playType());
-                } catch (IllegalArgumentException error) { throw new BadRequestException(error.getMessage()); }
-                boolean exclude = !Boolean.FALSE.equals(spec.excludeLastDrawNumbers());
-                boolean favor = !Boolean.FALSE.equals(spec.favorFrequentlyDrawnNumbers());
-                Ticket ticket = Ticket.builder()
-                        .savedBatch(batch)
-                        .specNumber(specNumber)
-                        .ticketNumber(t.ticketNumber())
-                        .excludeLastDrawNumbers(exclude)
-                        .favorFrequentlyDrawnNumbers(favor)
-                        .mainCombination(selection.main())
-                        .bonusCombination(selection.bonus())
-                        .playType(playType)
-                        .originalGenerationChoicesJson(choicesMapper.writeValueAsString(ticketSelections.snapshot(selection, exclude, favor, playType)))
-                        .build();
-
-                // Picks
-                List<TicketPick> picks = new ArrayList<>();
-
-                int pos = 1;
-                for (Integer n : safeList(t.picks().white())) {
-                    picks.add(TicketPick.builder()
-                            .ticket(ticket)
-                            .poolType(com.lotteryapp.lottery.domain.numbers.PoolType.WHITE)
-                            .position(pos++)
-                            .numberValue(n)
-                            .build());
-                }
-
-                pos = 1;
-                for (Integer n : safeList(t.picks().red())) {
-                    picks.add(TicketPick.builder()
-                            .ticket(ticket)
-                            .poolType(com.lotteryapp.lottery.domain.numbers.PoolType.RED)
-                            .position(pos++)
-                            .numberValue(n)
-                            .build());
-                }
-
-                ticket.setPicks(picks);
-                batch.getTickets().add(ticket);
-            }
-
-            specNumber++;
-        }
-
+        SavedBatch batch = batchMapper.toEntity(request, game, buildBatchName(game, now),
+                schedules.resolveSlot(game, request.drawSlot()),
+                choicesMapper.writeValueAsString(TicketGenerationRules.definition(game.getRules()).validated()), now);
         assignments.assignNew(batch, request.assignedDrawDate());
-        SavedBatch saved = savedBatchRepository.saveAndFlush(batch);
-        inbox.reconcile(saved);
-        return toSavedBatchResponse(saved, true);
+        List<SaveTicketFailureResponse> failures = new ArrayList<>();
+        List<Ticket> accepted = new ArrayList<>();
+        for (var spec : request.specResults()) {
+            Set<Integer> ticketNumbers = new HashSet<>();
+            for (var ticket : spec.tickets()) {
+                Integer number = ticket == null ? null : ticket.ticketNumber();
+                try {
+                    if (ticket == null) throw new IllegalArgumentException("Ticket is missing");
+                    String violations = validator.validate(ticket).stream()
+                            .map(issue -> issue.getPropertyPath() + ": " + issue.getMessage()).sorted().collect(java.util.stream.Collectors.joining("; "));
+                    if (!violations.isEmpty()) throw new IllegalArgumentException(violations);
+                    if (!ticketNumbers.add(number)) throw new IllegalArgumentException("ticketNumber is duplicated within this spec");
+                    TicketGenerationRules.validatePicks(game.getRules(), ticket.picks().white(), ticket.picks().red());
+                    var type = TicketGenerationRules.savedPlayType(game.getRules(), ticket.playType());
+                    accepted.add(batchMapper.toEntity(ticket, spec.specNumber(), batch, type));
+                } catch (IllegalArgumentException error) {
+                    failures.add(new SaveTicketFailureResponse(spec.specNumber(), number, "INVALID_TICKET", error.getMessage()));
+                }
+            }
+        }
+        if (accepted.isEmpty()) return batchMapper.toSaveResponse(null, game, requested, 0, failures);
+
+        savedBatchRepository.saveAndFlush(batch);
+        int saved = 0;
+        for (var ticket : accepted) {
+            try { ticketWriter.insert(ticket); saved++; }
+            catch (org.springframework.dao.DataAccessException error) {
+                String code = error instanceof org.springframework.dao.DataIntegrityViolationException ? "TICKET_SAVE_CONFLICT" : "TICKET_SAVE_FAILED";
+                String reason = error instanceof org.springframework.dao.DataIntegrityViolationException
+                        ? "Ticket data conflicts with a database constraint; this ticket was not created."
+                        : "A database write failed; this ticket was not created.";
+                failures.add(new SaveTicketFailureResponse(ticket.getSpecNumber(), ticket.getTicketNumber(), code, reason));
+            }
+        }
+        if (saved == 0) {
+            savedBatchRepository.delete(batch);
+            savedBatchRepository.flush();
+            return batchMapper.toSaveResponse(null, game, requested, 0, failures);
+        }
+        inbox.reconcile(batch);
+        return batchMapper.toSaveResponse(batch, game, requested, saved, failures);
     }
 
-    public Page<SavedBatchResponse> listBatches(ListBatchesRequest request) {
+    public com.lotteryapp.lottery.dto.common.ListResponse<BatchListItemResponse> listBatches(ListBatchesRequest request) {
         inbox.refresh();
         return new org.springframework.transaction.support.TransactionTemplate(transactions)
-                .execute(tx -> queryBatches(request, null));
+                .execute(tx -> mapBatchList(queryBatches(request, false)));
     }
 
     public BatchInboxResponse needsChecking(ListBatchesRequest request) {
         inbox.refresh();
-        var notification = inbox.notification();
-        var page = new org.springframework.transaction.support.TransactionTemplate(transactions)
-                .execute(tx -> queryBatches(request, notification.observedRevision()));
-        return new BatchInboxResponse(notification.observedRevision(), notification.notificationPending(), page);
+        return new org.springframework.transaction.support.TransactionTemplate(transactions).execute(tx -> {
+            var page = queryBatches(request, true);
+            var response = mapBatchList(page);
+            inbox.markSeen(page.getContent().stream().map(SavedBatch::getId).toList());
+            return batchMapper.toInboxResponse(inbox.notificationState().notificationPending(), response);
+        });
     }
 
-    private Page<SavedBatchResponse> queryBatches(ListBatchesRequest request, Long throughRevision) {
+    private com.lotteryapp.lottery.dto.common.ListResponse<BatchListItemResponse> mapBatchList(Page<SavedBatch> page) {
+        Map<Long, Integer> counts = new HashMap<>();
+        if (!page.isEmpty()) {
+            var ids = page.getContent().stream().map(SavedBatch::getId).toList();
+            ticketRepository.countForBatches(ids).forEach(row -> counts.put(row.getBatchId(), Math.toIntExact(row.getTicketCount())));
+        }
+        return batchMapper.toListResponse(page.map(batch -> batchMapper.toListItemResponse(
+                batch, counts.getOrDefault(batch.getId(), 0), batchCheckerService.canRetry(batch))));
+    }
+
+    private Page<SavedBatch> queryBatches(ListBatchesRequest request, boolean needsChecking) {
         String property = request.sortBy() == null ? "lastActivityAt" : request.sortBy();
         if (!Set.of("lastActivityAt", "createdAt", "assignedDrawDate").contains(property))
             throw new BadRequestException("sortBy must be lastActivityAt, createdAt, or assignedDrawDate");
@@ -174,7 +151,7 @@ public class BatchService {
         org.springframework.data.jpa.domain.Specification<SavedBatch> filter = (root, query, builder) -> {
             List<jakarta.persistence.criteria.Predicate> predicates = new ArrayList<>();
             if (request.gameModeId() != null) predicates.add(builder.equal(root.get("gameMode").get("id"), request.gameModeId()));
-            BatchStatus status = throughRevision == null ? request.status() : BatchStatus.NEEDS_CHECKING;
+            BatchStatus status = needsChecking ? BatchStatus.NEEDS_CHECKING : request.status();
             if (status == BatchStatus.GAME_REMOVED) predicates.add(builder.isTrue(root.get("gameRemoved")));
             else if (status == BatchStatus.MERGE_CONFLICT) {
                 predicates.add(builder.isFalse(root.get("gameRemoved"))); predicates.add(builder.isTrue(root.get("mergeConflict")));
@@ -185,52 +162,49 @@ public class BatchService {
                 predicates.add(builder.isFalse(root.get("gameRemoved"))); predicates.add(builder.isFalse(root.get("mergeConflict")));
                 predicates.add(builder.isFalse(root.get("invalidRulesChanged"))); predicates.add(builder.equal(root.get("checkStatus"), status));
             }
-            if (throughRevision != null) predicates.add(builder.le(root.get("readyRevision"), throughRevision));
             return builder.and(predicates.toArray(jakarta.persistence.criteria.Predicate[]::new));
         };
-        return savedBatchRepository.findAll(filter, pageable).map(batch -> toSavedBatchResponse(batch, false));
+        return savedBatchRepository.findAll(filter, pageable);
     }
 
     @Transactional
-    public SavedBatchResponse assignDraw(AssignBatchDrawRequest request) {
+    public BatchScheduleUpdateResponse updateScheduledDraw(UpdateScheduledDrawRequest request) {
         Long gameId = savedBatchRepository.gameIdForBatch(request.batchId()).orElseThrow(() -> new NotFoundException("Batch not found"));
         ruleChangeService.activateDueForGame(gameId);
         var batch = savedBatchRepository.findLockedById(request.batchId()).orElseThrow();
         if (batch.isInvalidRulesChanged() || batch.isGameRemoved() || batch.isMergeConflict())
             throw new BadRequestException("This batch is no longer valid");
-        assignments.reschedule(batch, request.drawDate(), request.drawSlot());
-        inbox.reconcile(batch);
-        return toSavedBatchResponse(batch, false);
+        boolean changed = assignments.reschedule(batch, request.drawDate(), request.drawSlot());
+        var slots = schedules.slots(batch.getGameMode());
+        String label = slots.stream().filter(slot -> slot.slotKey().equals(batch.getDrawSlot()))
+                .map(com.lotteryapp.lottery.dto.gamemode.DrawTimeSlotDto::label).findFirst().orElse(batch.getDrawSlot());
+        return batchMapper.toScheduleUpdateResponse(batch, changed, slots.size() > 1 ? label : null);
     }
 
     @Transactional
-    public SavedBatchResponse getBatchDetail(GetBatchDetailRequest request) {
-        if (request == null) throw new BadRequestException("Request is required.");
-        if (request.batchId() == null) throw new BadRequestException("batchId is required.");
-
-        SavedBatch batch = savedBatchRepository.findById(request.batchId())
-                .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
+    public BatchDetailResponse getBatchDetail(Long batchId) {
+        if (batchId == null) throw new BadRequestException("id is required");
+        SavedBatch batch = savedBatchRepository.findById(batchId)
+                .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + batchId));
         ruleChangeService.activateDueForGame(batch.getGameMode().getId());
-
         inbox.reconcile(batch);
-        // Include fixed tickets and saved failure diagnostics.
-        return toSavedBatchResponse(batch, true);
+        return batchMapper.toDetailResponse(batch);
     }
 
     @Transactional
-    public void deleteBatch(DeleteBatchRequest request) {
-        if (request == null) throw new BadRequestException("Request is required.");
-        if (request.batchId() == null) throw new BadRequestException("batchId is required.");
-
-        SavedBatch batch = savedBatchRepository.findById(request.batchId())
-                .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
-
+    public com.lotteryapp.lottery.dto.common.MessageResponse deleteBatch(Long batchId) {
+        if (batchId == null) throw new BadRequestException("id is required");
+        SavedBatch batch = savedBatchRepository.findById(batchId)
+                .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + batchId));
+        String batchName = batch.getName();
         legacy.deleteForBatch(batch.getId());
         savedBatchRepository.delete(batch);
+        savedBatchRepository.flush();
+        return batchMapper.toDeleteResponse(batchName);
     }
 
     @Transactional
-    public SavedBatchResponse updateKeepForever(UpdateKeepForeverRequest request) {
+    public BatchRetentionUpdateResponse updateKeepForever(UpdateKeepForeverRequest request) {
         if (request == null) throw new BadRequestException("Request is required.");
         if (request.batchId() == null) throw new BadRequestException("batchId is required.");
         if (request.keepForever() == null) throw new BadRequestException("keepForever is required.");
@@ -239,25 +213,14 @@ public class BatchService {
                 .orElseThrow(() -> new NotFoundException("SavedBatch not found: " + request.batchId()));
 
         boolean keep = Boolean.TRUE.equals(request.keepForever());
-        Boolean previousKeep = batch.getKeepForever();
-        Instant previousExpiry = batch.getExpiresAt();
-        batch.setKeepForever(keep);
-
-        if (keep) {
-            batch.setExpiresAt(null);
-        } else {
-            Instant created = batch.getCreatedAt() == null ? Instant.now() : batch.getCreatedAt();
-            batch.setExpiresAt(OffsetDateTime.ofInstant(created, ZoneOffset.UTC).plusMonths(12).toInstant());
-        }
-
-        if (!Objects.equals(previousKeep, batch.getKeepForever()) || !Objects.equals(previousExpiry, batch.getExpiresAt()))
+        boolean changed = keep != Boolean.TRUE.equals(batch.getKeepForever());
+        if (changed) {
+            batch.setKeepForever(keep);
+            batch.setExpiresAt(keep ? null : OffsetDateTime.ofInstant(Instant.now(), ZoneOffset.UTC).plusMonths(12).toInstant());
             batch.advanceRetentionRevision();
-        SavedBatch saved = savedBatchRepository.save(batch);
-        return toSavedBatchResponse(saved, false);
-    }
-
-    public BatchCheckResponse checkBatch(BatchCheckRequest request) {
-        return batchCheckerService.checkBatch(request);
+            savedBatchRepository.flush();
+        }
+        return batchMapper.toRetentionUpdateResponse(batch, changed);
     }
 
     private String buildBatchName(GameMode gameMode, Instant createdAt) {
@@ -267,62 +230,6 @@ public class BatchService {
 
         String ts = LocalDateTime.ofInstant(createdAt, CHICAGO).format(NAME_FMT);
         return gm + " " + ts;
-    }
-
-    private <T> List<T> safeList(List<T> in) {
-        return in == null ? List.of() : in;
-    }
-
-    private SavedBatchResponse toSavedBatchResponse(SavedBatch batch, boolean includeTickets) {
-        List<TicketResponse> tickets = null;
-        if (includeTickets) {
-            tickets = new ArrayList<>();
-            List<Ticket> loaded = (batch.getTickets() != null) ? batch.getTickets()
-                    : ticketRepository.findBySavedBatch_IdOrderBySpecNumberAscTicketNumberAsc(batch.getId());
-
-            for (Ticket t : loaded) {
-                tickets.add(toTicketResponse(t));
-            }
-        }
-
-        return new SavedBatchResponse(
-                batch.getId(),
-                batch.getGameMode() == null ? null : batch.getGameMode().getId(),
-                batch.getName(),
-                batch.getCreatedAt(),
-                batch.getKeepForever(),
-                batch.getExpiresAt(),
-                batch.getChecked(),
-                batch.getStatus() == null ? null : batch.getStatus().name(),
-                tickets,
-                batch.getInvalidReason(), batch.getDrawSlot(), batch.getOriginalRulesJson(),
-                batch.getAssignedDrawDate(), batch.getAssignedDrawAt(), batch.getLastActivityAt(), batch.getAssignmentError(),
-                batch.getFailures().stream().map(f -> new CheckFailureResponse(f.getTicketId(), f.getErrorCode(), f.getMessage(), f.isRetryable())).toList(),
-                batchCheckerService.canRetry(batch)
-        );
-    }
-
-    private TicketResponse toTicketResponse(Ticket t) {
-        List<TicketPickResponse> picks = new ArrayList<>();
-        if (t.getPicks() != null) {
-            for (TicketPick p : t.getPicks()) {
-                picks.add(new TicketPickResponse(
-                        p.getPoolType() == null ? null : p.getPoolType().name(),
-                        p.getPosition(),
-                        p.getNumberValue()
-                ));
-            }
-        }
-
-        return new TicketResponse(
-                t.getId(),
-                t.getSpecNumber(),
-                t.getTicketNumber(),
-                t.getExcludeLastDrawNumbers(),
-                picks, t.getPlayType(), t.getOriginalGenerationChoicesJson(),
-                t.getMainCombination() == null ? null : t.getMainCombination().getId(),
-                t.getBonusCombination() == null ? null : t.getBonusCombination().getId(), t.getFavorFrequentlyDrawnNumbers()
-        );
     }
 
 }

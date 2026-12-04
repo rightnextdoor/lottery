@@ -7,7 +7,6 @@ import com.lotteryapp.lottery.repository.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -21,17 +20,17 @@ import java.util.concurrent.atomic.AtomicBoolean;
 public class BatchInboxService {
     private final SavedBatchRepository batches;
     private final DrawResultRepository draws;
-    private final BatchInboxStateRepository states;
     private final RuleChangeService rules;
     private final BatchAssignmentService assignments;
     private final LegacyBatchCheckCleanupService legacy;
-    private final JdbcTemplate jdbc;
-    private final jakarta.persistence.EntityManager entities;
+    private final BatchNotificationSeenMigration seenMigration;
     private final PlatformTransactionManager transactions;
+    private final org.springframework.context.ApplicationEventPublisher events;
     private final AtomicBoolean scanning = new AtomicBoolean();
 
     @Scheduled(fixedDelay = 60000, initialDelay = 10000)
     public void refresh() {
+        seenMigration.initialize();
         if (!scanning.compareAndSet(false, true)) return;
         try {
             long after = 0;
@@ -67,38 +66,29 @@ public class BatchInboxService {
         if (assignments.dueAt(batch).isAfter(Instant.now())) {
             batch.setCheckStatus(BatchStatus.WAITING_FOR_DRAW); return;
         }
+        boolean wasReady = batch.getCheckStatus() == BatchStatus.NEEDS_CHECKING;
         boolean available = draws.findByGameModeIdAndDrawDateAndDrawSlot(batch.getGameMode().getId(), batch.getAssignedDrawDate(), batch.getDrawSlot())
                 .filter(draw -> Objects.equals(batch.getAssignedFormatVersion(), draw.getFormatVersion()) && !draw.getPicks().isEmpty()).isPresent();
         batch.setCheckStatus(available ? BatchStatus.NEEDS_CHECKING : BatchStatus.WAITING_FOR_RESULTS);
-        if (available && batch.getReadyRevision() == null) {
-            var state = lock();
-            state.setArrivalRevision(state.getArrivalRevision() + 1);
-            batch.setReadyRevision(state.getArrivalRevision());
+        if (available && !wasReady) {
+            batch.setNotificationSeen(false);
+            events.publishEvent(new NotificationChanged());
         }
     }
 
-    private BatchInboxState lock() {
-        jdbc.update("insert into batch_inbox_state (id, arrival_revision, acknowledged_revision) values (1,0,0) on duplicate key update id=values(id)");
-        var state = states.lockState().orElseThrow();
-        entities.refresh(state, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
-        return state;
+    @Transactional
+    public BatchNotificationResponse notificationState() {
+        seenMigration.initialize();
+        return new BatchNotificationResponse(batches.hasUnseenReadyBatches());
     }
 
-    @Transactional
-    public BatchNotificationResponse notification() {
-        var state = lock();
-        return snapshot(state);
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void markSeen(List<Long> ids) {
+        seenMigration.initialize();
+        if (!ids.isEmpty() && batches.markNotificationSeen(ids) > 0)
+            events.publishEvent(new NotificationChanged());
     }
-    @Transactional
-    public BatchNotificationResponse acknowledge(long through) {
-        var state = lock();
-        if (through < 0 || through > state.getArrivalRevision()) throw new BadRequestException("Invalid inbox acknowledgment revision");
-        state.setAcknowledgedRevision(Math.max(state.getAcknowledgedRevision(), through));
-        return snapshot(state);
-    }
-    private BatchNotificationResponse snapshot(BatchInboxState state) {
-        return new BatchNotificationResponse(state.getArrivalRevision(), state.getAcknowledgedRevision(),
-                state.getArrivalRevision() > state.getAcknowledgedRevision(),
-                batches.countByCheckStatusAndInvalidRulesChangedFalseAndGameRemovedFalseAndMergeConflictFalse(BatchStatus.NEEDS_CHECKING));
-    }
+
+    public record NotificationChanged() {}
+
 }

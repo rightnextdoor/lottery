@@ -2,19 +2,66 @@ package com.lotteryapp.lottery.controller;
 
 import com.lotteryapp.lottery.dto.batch.request.*;
 import com.lotteryapp.lottery.dto.batch.response.*;
-import com.lotteryapp.lottery.service.BatchService;
+import com.lotteryapp.lottery.service.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.Page;
+import com.lotteryapp.lottery.dto.common.ListResponse;
+import com.lotteryapp.lottery.dto.common.IdRequest;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/batches")
 public class BatchController {
-
     private final BatchService batchService;
-    private final com.lotteryapp.lottery.service.BatchRetentionService retention;
+    private final BatchRetentionService retention;
+    private final BatchCheckerService checker;
+    private final BatchNotificationStream notifications;
+
+    @PostMapping("/save")
+    public SaveBatchResponse save(@Valid @RequestBody SaveBatchRequest request) {
+        return batchService.saveBatch(request);
+    }
+
+    @PostMapping("/list")
+    public ListResponse<BatchListItemResponse> list(@Valid @RequestBody ListBatchesRequest request) {
+        return batchService.listBatches(request);
+    }
+
+    @PostMapping("/detail")
+    public BatchDetailResponse detail(@Valid @RequestBody IdRequest request) {
+        return batchService.getBatchDetail(request.id());
+    }
+
+    @DeleteMapping("/delete")
+    public com.lotteryapp.lottery.dto.common.MessageResponse delete(@Valid @RequestBody IdRequest request) {
+        return batchService.deleteBatch(request.id());
+    }
+
+    @PatchMapping("/keep-forever")
+    public BatchRetentionUpdateResponse keepForever(@Valid @RequestBody UpdateKeepForeverRequest request) {
+        return batchService.updateKeepForever(request);
+    }
+
+    @PatchMapping("/update-scheduled-draw")
+    public BatchScheduleUpdateResponse updateScheduledDraw(@Valid @RequestBody UpdateScheduledDrawRequest request) {
+        return batchService.updateScheduledDraw(request);
+    }
+
+    @PostMapping("/needs-checking")
+    public BatchInboxResponse needsChecking(@Valid @RequestBody ListBatchesRequest request) {
+        return batchService.needsChecking(request);
+    }
+
+    @GetMapping(value = "/notification/events", produces = org.springframework.http.MediaType.TEXT_EVENT_STREAM_VALUE)
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter notificationEvents() {
+        return notifications.subscribe();
+    }
+
+    @PostMapping("/check")
+    public BulkBatchCheckResponse check(@Valid @RequestBody CheckBatchesRequest request) {
+        return checker.checkBatches(request);
+    }
 
     @PostMapping("/retention/review")
     public BatchRetentionReviewResponse reviewRetention(@Valid @RequestBody ReviewBatchRetentionRequest request) {
@@ -24,64 +71,5 @@ public class BatchController {
     @PostMapping("/retention/confirm")
     public BatchRetentionConfirmationResponse confirmRetention(@Valid @RequestBody ConfirmBatchRetentionRequest request) {
         return retention.confirm(request);
-    }
-    private final com.lotteryapp.lottery.service.BatchInboxService inbox;
-    private final com.lotteryapp.lottery.service.BatchCheckerService checker;
-
-    @PostMapping("/needs-checking")
-    public BatchInboxResponse needsChecking(@Valid @RequestBody ListBatchesRequest request) {
-        return batchService.needsChecking(request);
-    }
-    @PostMapping("/notification")
-    public BatchNotificationResponse notification() {
-        inbox.refresh();
-        return inbox.notification();
-    }
-    @PostMapping("/notification/acknowledge")
-    public BatchNotificationResponse acknowledge(@Valid @RequestBody AcknowledgeBatchInboxRequest request) {
-        return inbox.acknowledge(request.throughRevision());
-    }
-    @PostMapping("/assign-draw")
-    public SavedBatchResponse assign(@Valid @RequestBody AssignBatchDrawRequest request) {
-        return batchService.assignDraw(request);
-    }
-    @PostMapping("/eligible-draws")
-    public EligibleBatchDrawsResponse eligibleDraws(@Valid @RequestBody GetEligibleBatchDrawsRequest request) {
-        return checker.eligibleDraws(request);
-    }
-
-    @PostMapping("/check-many")
-    public BulkBatchCheckResponse checkMany(@Valid @RequestBody BulkBatchCheckRequest request) {
-        return checker.checkMany(request);
-    }
-
-    @PostMapping("/save")
-    public SavedBatchResponse save(@Valid @RequestBody SaveBatchRequest request) {
-        return batchService.saveBatch(request);
-    }
-
-    @PostMapping("/list")
-    public Page<SavedBatchResponse> list(@Valid @RequestBody ListBatchesRequest request) {
-        return batchService.listBatches(request);
-    }
-
-    @PostMapping("/detail")
-    public SavedBatchResponse detail(@Valid @RequestBody GetBatchDetailRequest request) {
-        return batchService.getBatchDetail(request);
-    }
-
-    @PostMapping("/delete")
-    public void delete(@Valid @RequestBody DeleteBatchRequest request) {
-        batchService.deleteBatch(request);
-    }
-
-    @PostMapping("/keep-forever")
-    public SavedBatchResponse keepForever(@Valid @RequestBody UpdateKeepForeverRequest request) {
-        return batchService.updateKeepForever(request);
-    }
-
-    @PostMapping("/check")
-    public BatchCheckResponse check(@Valid @RequestBody BatchCheckRequest request) {
-        return batchService.checkBatch(request);
     }
 }

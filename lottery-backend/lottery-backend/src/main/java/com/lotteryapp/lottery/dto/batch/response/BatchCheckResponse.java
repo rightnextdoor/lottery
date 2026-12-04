@@ -2,8 +2,9 @@ package com.lotteryapp.lottery.dto.batch.response;
 
 import java.time.LocalDate;
 import java.util.List;
+import lombok.Builder;
 
-public record BatchCheckResponse(Long batchId, LocalDate drawDate, String drawSlot, boolean assignedDraw,
-        String status, int ticketCount, int successfulTickets, int failedTickets,
-        boolean statePersisted, String resultOrigin, boolean hasConflict, String prizeReference,
-        List<TicketCheckResponse> tickets, List<CheckFailureResponse> errors) {}
+@Builder
+public record BatchCheckResponse(Long batchId, String status, int ticketCount, int wonCount,
+        LocalDate drawDate, String drawSlot, List<TicketCheckResponse> tickets,
+        List<BatchCheckErrorResponse> errors) {}
